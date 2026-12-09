@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP ToF Locator: налаштування й консоль</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1>ESP ToF Locator</h1>
+    <p>Налаштування пристрою та консоль через USB.</p>
+    <nav>
+      <a href="index.html">Прошивка</a>
+      <a href="config.html" aria-current="page">Налаштування й консоль</a>
+    </nav>
+  </header>
+
+  <main>
+    <div id="unsupported" class="notice warn hidden">
+      Цей браузер не підтримує Web Serial. Відкрийте сторінку в Chrome або Edge на комп'ютері.
+    </div>
+
+    <div class="toolbar">
+      <button id="connect">Під'єднатися</button>
+      <button id="disconnect" class="secondary" disabled>Від'єднатися</button>
+      <span id="status" class="status">не під'єднано</span>
+    </div>
+
+    <section class="card">
+      <h2>Пристрій</h2>
+      <dl class="device">
+        <dt>Роль</dt><dd id="dev-role">—</dd>
+        <dt>Версія</dt><dd id="dev-version">—</dd>
+        <dt>MAC</dt><dd id="dev-mac">—</dd>
+        <dt>Час роботи</dt><dd id="dev-uptime">—</dd>
+        <dt>Останній перезапуск</dt><dd id="dev-reset">—</dd>
+      </dl>
+      <div class="toolbar">
+        <button class="secondary" data-command="info" disabled>Оновити</button>
+        <button class="secondary" data-command="help" disabled>Команди</button>
+        <button class="secondary" data-command="reboot" disabled>Перезапустити</button>
+      </div>
+      <p class="status">Налаштування маяка (номер, координати) та калібрування з'являться на наступних етапах.</p>
+    </section>
+
+    <h2>Консоль</h2>
+    <div id="log" class="log" aria-live="polite"></div>
+    <form id="command-form" class="command">
+      <input id="command" autocomplete="off" spellcheck="false" placeholder="команда, напр. help" disabled>
+      <button type="submit" id="send" disabled>Надіслати</button>
+      <button type="button" id="clear" class="secondary">Очистити</button>
+    </form>
+  </main>
+
+  <footer>
+    <p>Порт може використовувати лише одна програма: перед прошивкою від'єднайтеся тут.</p>
+  </footer>
+
+  <script type="module" src="js/config-page.js"></script>
+</body>
+</html>
