@@ -22,6 +22,7 @@ const ui = {
     role: $("dev-role"),
     version: $("dev-version"),
     mac: $("dev-mac"),
+    psram: $("dev-psram"),
     uptime: $("dev-uptime"),
     reset: $("dev-reset"),
   },
@@ -81,6 +82,7 @@ function updateDevice(obj) {
   if (obj.role) d.role.textContent = obj.role === "beacon" ? "маяк" : obj.role === "tag" ? "тег" : obj.role;
   if (obj.version) d.version.textContent = obj.version;
   if (obj.mac) d.mac.textContent = obj.mac;
+  if (typeof obj.psram === "number") d.psram.textContent = obj.psram > 0 ? `${(obj.psram / 1048576).toFixed(1)} МБ` : "немає";
   if (typeof obj.uptime_ms === "number") d.uptime.textContent = formatUptime(obj.uptime_ms);
   if (obj.reset) d.reset.textContent = obj.reset;
 }

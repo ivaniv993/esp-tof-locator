@@ -24,6 +24,7 @@ bool cmdInfo(const cli::Args&, cli::Context& ctx) {
       .field("chip_rev", static_cast<unsigned>(ESP.getChipRevision()))
       .field("flash", static_cast<unsigned long>(ESP.getFlashChipSize()))
       .field("heap_free", static_cast<unsigned long>(ESP.getFreeHeap()))
+      .field("psram", static_cast<unsigned long>(ESP.getPsramSize()))
       .field("uptime_ms", static_cast<unsigned long>(millis()))
       .field("oled", display::present())
       .field("reset", board::resetReason());
