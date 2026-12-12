@@ -9,8 +9,9 @@ Store* self(cli::Context& ctx) { return static_cast<Store*>(ctx.user); }
 bool cmdGet(const cli::Args& args, cli::Context& ctx) {
   Store& store = *self(ctx);
   if (args.argc() == 0) {
+    // The beacon table has its own command (`beacon`), it would not fit here.
     for (size_t i = 0; i < fieldCount(); ++i) {
-      if (store.applies(field(i))) store.writeField(ctx.reply, field(i));
+      if (store.applies(field(i)) && field(i).beacon == 0) store.writeField(ctx.reply, field(i));
     }
     ctx.reply.field("dirty", store.dirty());
     return true;
@@ -114,6 +115,21 @@ bool Store::set(const char* key, const char* text, const char** err) {
     return false;
   }
   if (!setFromText(settings_, *f, text, err)) return false;
+  dirty_ = true;
+  notify(f);
+  return true;
+}
+
+bool Store::setDouble(const char* key, double value, const char** err) {
+  const Field* f = findField(key);
+  if (f == nullptr || !applies(*f) || f->kind != Kind::Double) {
+    if (err != nullptr) *err = "unknown key";
+    return false;
+  }
+  if (!putDouble(settings_, *f, value)) {
+    if (err != nullptr) *err = "out of range";
+    return false;
+  }
   dirty_ = true;
   notify(f);
   return true;

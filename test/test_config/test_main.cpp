@@ -173,17 +173,17 @@ void test_load_ignores_invalid_and_missing_values() {
 void test_save_writes_only_role_fields() {
   MemoryStorage storage;
   config::Store store(config::kTag, storage);
-  TEST_ASSERT_TRUE(store.set("target", "3", nullptr));
+  TEST_ASSERT_TRUE(store.set("samples", "3", nullptr));
   TEST_ASSERT_TRUE(store.dirty());
   TEST_ASSERT_TRUE(store.save());
   TEST_ASSERT_FALSE(store.dirty());
-  TEST_ASSERT_EQUAL(3, storage.ints["target"]);
+  TEST_ASSERT_EQUAL(3, storage.ints["samples"]);
   TEST_ASSERT_EQUAL(0u, storage.ints.count("id"));      // beacon only
   TEST_ASSERT_EQUAL(0u, storage.doubles.count("lat"));  // beacon only
 
   config::Store reloaded(config::kTag, storage);
   reloaded.load();
-  TEST_ASSERT_EQUAL(3, reloaded.settings().target);
+  TEST_ASSERT_EQUAL(3, reloaded.settings().samples);
 
   storage.failWrites = true;
   store.set("period", "500", nullptr);
@@ -196,7 +196,7 @@ void test_role_filter_and_change_callback() {
   config::Store store(config::kBeacon, storage);
   store.onChange(onChange, nullptr);
   const char* err = nullptr;
-  TEST_ASSERT_FALSE(store.set("target", "2", &err));  // tag only
+  TEST_ASSERT_FALSE(store.set("samples", "2", &err));  // tag only
   TEST_ASSERT_EQUAL_STRING("unknown key", err);
   TEST_ASSERT_EQUAL(0, changes);
   TEST_ASSERT_TRUE(store.set("freq", "2420.5", &err));
@@ -231,7 +231,7 @@ void test_commands() {
       "{\"type\":\"reply\",\"cmd\":\"set\",\"key\":\"sf\",\"err\":\"out of range\",\"ok\":false}",
       out.last().c_str());
 
-  run(shell, "set target 2", out);  // tag key on a beacon
+  run(shell, "set samples 2", out);  // tag key on a beacon
   TEST_ASSERT_TRUE(contains(out.last(), "\"err\":\"unknown key\""));
 
   run(shell, "set id", out);
@@ -244,7 +244,7 @@ void test_commands() {
   TEST_ASSERT_TRUE(contains(out.last(), "\"id\":4"));
   TEST_ASSERT_TRUE(contains(out.last(), "\"rfsw\":\"auto\""));
   TEST_ASSERT_TRUE(contains(out.last(), "\"lat\":"));
-  TEST_ASSERT_FALSE(contains(out.last(), "\"target\""));
+  TEST_ASSERT_FALSE(contains(out.last(), "\"samples\""));
   TEST_ASSERT_TRUE(contains(out.last(), "\"dirty\":true"));
   TEST_ASSERT_TRUE(contains(out.last(), "\"ok\":true"));
   TEST_ASSERT_FALSE(contains(out.last(), "overflow"));
@@ -259,6 +259,40 @@ void test_commands() {
   TEST_ASSERT_TRUE(store.dirty());
 }
 
+void test_tag_beacon_table() {
+  MemoryStorage storage;
+  config::Store store(config::kTag, storage);
+  // beacons 1..4 are polled by default
+  TEST_ASSERT_EQUAL(1, store.settings().beacon[0].on);
+  TEST_ASSERT_EQUAL(1, store.settings().beacon[3].on);
+  TEST_ASSERT_EQUAL(0, store.settings().beacon[4].on);
+
+  TEST_ASSERT_TRUE(store.set("b2x", "12.5", nullptr));
+  TEST_ASSERT_TRUE(store.setDouble("b2off", 0.25, nullptr));
+  TEST_ASSERT_EQUAL_DOUBLE(12.5, store.settings().beacon[1].x);
+  TEST_ASSERT_EQUAL_DOUBLE(0.25, store.settings().beacon[1].offset);
+  TEST_ASSERT_FALSE(store.setDouble("b2off", 1000.0, nullptr));  // out of range
+  TEST_ASSERT_FALSE(store.setDouble("samples", 3.0, nullptr));   // not a double field
+  TEST_ASSERT_FALSE(store.set("b9x", "1", nullptr));
+
+  TEST_ASSERT_TRUE(store.save());
+  TEST_ASSERT_EQUAL_DOUBLE(12.5, storage.doubles["b2x"]);
+  config::Store reloaded(config::kTag, storage);
+  reloaded.load();
+  TEST_ASSERT_EQUAL_DOUBLE(0.25, reloaded.settings().beacon[1].offset);
+
+  cli::Shell shell;
+  store.registerCommands(shell);
+  CaptureOutput out;
+  run(shell, "get", out);
+  TEST_ASSERT_FALSE(contains(out.last(), "\"b1on\""));  // table is listed by `beacon`
+  TEST_ASSERT_TRUE(contains(out.last(), "\"samples\":5"));
+  TEST_ASSERT_TRUE(contains(out.last(), "\"ok\":true"));
+  TEST_ASSERT_FALSE(contains(out.last(), "overflow"));
+  run(shell, "get b2x", out);
+  TEST_ASSERT_TRUE(contains(out.last(), "\"b2x\":12.5"));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_schema_keys_are_unique_and_nvs_safe);
@@ -269,5 +303,6 @@ int main(int, char**) {
   RUN_TEST(test_save_writes_only_role_fields);
   RUN_TEST(test_role_filter_and_change_callback);
   RUN_TEST(test_commands);
+  RUN_TEST(test_tag_beacon_table);
   return UNITY_END();
 }

@@ -8,7 +8,8 @@
 
 // Settings in RAM plus persistence and the serial commands:
 //
-//   get                 all settings of this role
+//   get                 all general settings of this role (the tag's beacon
+//                       table is listed by the `beacon` command)
 //   get <key>           one setting
 //   set <key> <value>   change in RAM (applied at once, kept until reboot)
 //   save                write all settings to flash
@@ -48,6 +49,8 @@ class Store {
   bool applies(const Field& f) const { return (f.roles & role_) != 0; }
 
   bool set(const char* key, const char* text, const char** err);
+  // Same for a value computed on the device (calibration, geo conversion).
+  bool setDouble(const char* key, double value, const char** err);
   void resetToDefaults();
 
   void onChange(ChangeHandler handler, void* user);

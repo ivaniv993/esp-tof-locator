@@ -18,6 +18,17 @@ enum class RfSwitch : uint8_t { Auto = 0, HoldRx = 1, HoldTx = 2, Off = 3 };
 constexpr size_t kNameLength = 23;
 constexpr uint8_t kMaxBeaconId = 8;
 
+// What the tag knows about one beacon (keys b<N>on, b<N>x, b<N>y, b<N>z,
+// b<N>off). Positions are local metres: x east, y north, z up, relative to
+// the origin (olat/olon) when that is used.
+struct BeaconEntry {
+  long on;        // 1 = poll this beacon
+  double x;
+  double y;
+  double z;       // antenna height
+  double offset;  // calibration: metres subtracted from its distance
+};
+
 struct Settings {
   // identity
   long id;                      // beacon number 1..kMaxBeaconId (beacon)
@@ -28,14 +39,18 @@ struct Settings {
   long bw;                      // index into kBandwidthNames
   long power;                   // SX1280 chip output, dBm (the PA adds ~15 dB)
   long rfsw;                    // RfSwitch
-  // beacon position (used from M2)
+  // own position of a beacon (informational, the tag uses its beacon table)
   double lat;
   double lon;
-  // tag ranging
-  long target;                  // beacon number to range (M1: one beacon)
-  long period;                  // ms between measurements, 0 = paused
-  double offset;                // calibration: metres subtracted from the result
+  // tag
+  long samples;                 // exchanges per beacon and cycle (median)
+  long period;                  // ms between polling cycles, 0 = paused
+  double height;                // tag antenna height (z), m
+  double olat;                  // origin of the local frame (0/0 = not set)
+  double olon;
+  double maxRms;                // residual above which the solver drops a beacon
   long rfswTrim;                // µs added to the master TX->RX switch timer
+  BeaconEntry beacon[kMaxBeaconId];
 };
 
 // Bandwidths usable for ranging, as typed in `set bw ...`.
@@ -56,7 +71,11 @@ struct Field {
   const char* const* choices;  // Choice: nullptr-terminated names
   size_t offset;      // offsetof(Settings, member)
   const char* help;
+  uint8_t beacon;     // 0 = general setting, N = entry of beacon N (shown by `beacon`)
 };
+
+// True when olat/olon hold an origin (both exactly 0 means "not set").
+bool originSet(const Settings& s);
 
 size_t fieldCount();
 const Field& field(size_t i);

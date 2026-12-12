@@ -1,65 +1,13 @@
-#include <string.h>
 #include <unity.h>
 
-#include <deque>
-#include <string>
-#include <vector>
-
+#include "../helpers/fakes.h"
 #include "phy.h"
 #include "ranging.h"
 
-namespace {
-
-struct CaptureOutput : telemetry::Output {
-  std::vector<std::string> lines;
-  void line(const char* text) override { lines.emplace_back(text); }
-};
-
-bool contains(const std::string& s, const char* part) { return s.find(part) != std::string::npos; }
-
-// Scripted radio: each poll() pops the next event (None when empty).
-struct FakeRadio : ranging::Radio {
-  bool startOk = true;
-  int masterStarts = 0;
-  int slaveStarts = 0;
-  int aborts = 0;
-  uint32_t lastAddress = 0;
-  std::deque<ranging::Event> events;
-  ranging::Result result;
-
-  bool startMaster(uint32_t a) override {
-    ++masterStarts;
-    lastAddress = a;
-    return startOk;
-  }
-  bool startSlave(uint32_t a) override {
-    ++slaveStarts;
-    lastAddress = a;
-    return startOk;
-  }
-  ranging::Event poll(ranging::Result* r) override {
-    if (events.empty()) return ranging::Event::None;
-    const ranging::Event e = events.front();
-    events.pop_front();
-    if (e == ranging::Event::MasterDone && r != nullptr) *r = result;
-    return e;
-  }
-  void abort() override { ++aborts; }
-  int lastError() const override { return -707; }
-};
-
-ranging::MasterConfig masterConfig() {
-  ranging::MasterConfig c;
-  c.beacon = 2;
-  c.address = 0x544F4602u;
-  c.bwKhz = 1625.0;
-  c.offsetM = 0.5;
-  c.periodMs = 100;
-  c.timeoutMs = 20;
-  return c;
-}
-
-}  // namespace
+using fakes::CaptureOutput;
+using fakes::contains;
+using fakes::FakeRadio;
+using ranging::Master;
 
 void setUp() {}
 void tearDown() {}
@@ -72,6 +20,7 @@ void test_raw_to_meters() {
   TEST_ASSERT_DOUBLE_WITHIN(1e-9, 0.0, ranging::rawToMeters(0, 812.5));
   TEST_ASSERT_TRUE(ranging::rawToMeters(-100, 1625.0) < 0.0);  // short distances can be negative
   TEST_ASSERT_DOUBLE_WITHIN(1e-9, 2.0 * ranging::rawToMeters(1000, 812.5), ranging::rawToMeters(1000, 406.25));
+  TEST_ASSERT_DOUBLE_WITHIN(0.02, 12.0, ranging::rawToMeters(fakes::rawForMeters(12.0, 1625.0), 1625.0));
 }
 
 void test_symbol_and_master_timing() {
@@ -100,102 +49,66 @@ void test_power_clamp() {
 
 // ---------------------------------------------------------- Master ----
 
-void test_master_reports_distance() {
+void test_master_done() {
   FakeRadio radio;
-  radio.result.raw = 4096;
+  radio.rawFor = [](uint32_t) { return 4096; };
   radio.result.rssiRaw = 77;
   radio.result.sw = ranging::Switch::Timer;
-  ranging::Master master(radio);
-  master.configure(masterConfig());
-  CaptureOutput out;
-
-  master.poll(1000, out);  // starts at once
-  TEST_ASSERT_EQUAL(1, radio.masterStarts);
-  TEST_ASSERT_EQUAL_HEX32(0x544F4602u, radio.lastAddress);
+  Master master(radio);
+  TEST_ASSERT_EQUAL(Master::Status::Idle, master.poll(0));
+  TEST_ASSERT_TRUE(master.start(0x544F4602u, 1000, 20));
   TEST_ASSERT_TRUE(master.busy());
-
-  radio.events.push_back(ranging::Event::MasterDone);
-  master.poll(1005, out);
+  TEST_ASSERT_EQUAL_HEX32(0x544F4602u, radio.lastAddress);
+  TEST_ASSERT_EQUAL(Master::Status::Done, master.poll(1001));
   TEST_ASSERT_FALSE(master.busy());
-  TEST_ASSERT_EQUAL_UINT(1, out.lines.size());
-  TEST_ASSERT_EQUAL_STRING(
-      "{\"type\":\"range\",\"beacon\":2,\"raw\":4096,\"m\":91.808,\"rssi_raw\":77,\"sw\":\"timer\",\"ok\":true}",
-      out.lines[0].c_str());
-  TEST_ASSERT_DOUBLE_WITHIN(1e-6, 150.0 / 1.625 - 0.5, master.lastMeters());
-  TEST_ASSERT_EQUAL_UINT32(1, master.okCount());
-
-  master.poll(1050, out);  // period 100 ms from start: not yet
-  TEST_ASSERT_EQUAL(1, radio.masterStarts);
-  master.poll(1100, out);
-  TEST_ASSERT_EQUAL(2, radio.masterStarts);
+  TEST_ASSERT_EQUAL_INT32(4096, master.result().raw);
+  TEST_ASSERT_EQUAL_INT32(77, master.result().rssiRaw);
+  TEST_ASSERT_EQUAL_STRING("timer", ranging::switchName(master.result().sw));
+  TEST_ASSERT_EQUAL(Master::Status::Idle, master.poll(1002));
 }
 
 void test_master_software_timeout() {
   FakeRadio radio;
-  ranging::Master master(radio);
-  master.configure(masterConfig());
-  CaptureOutput out;
-  master.poll(0, out);
-  master.poll(19, out);
-  TEST_ASSERT_TRUE(out.lines.empty());
-  master.poll(20, out);
+  radio.script = {ranging::Event::None, ranging::Event::None};
+  Master master(radio);
+  master.start(1, 0, 20);
+  TEST_ASSERT_EQUAL(Master::Status::Busy, master.poll(19));
+  radio.script = {ranging::Event::None};
+  TEST_ASSERT_EQUAL(Master::Status::Failed, master.poll(20));
+  TEST_ASSERT_EQUAL_STRING("timeout", master.error());
   TEST_ASSERT_EQUAL(1, radio.aborts);
-  TEST_ASSERT_EQUAL_STRING("{\"type\":\"range\",\"beacon\":2,\"ok\":false,\"err\":\"timeout\"}", out.lines[0].c_str());
-  TEST_ASSERT_EQUAL_UINT32(1, master.failCount());
-  TEST_ASSERT_FALSE(master.lastOk());
 }
 
 void test_master_chip_timeout_and_errors() {
   FakeRadio radio;
-  ranging::Master master(radio);
-  master.configure(masterConfig());
-  CaptureOutput out;
-  master.poll(0, out);
-  radio.events.push_back(ranging::Event::MasterTimeout);
-  master.poll(3, out);
-  TEST_ASSERT_TRUE(contains(out.lines.back(), "\"err\":\"timeout\""));
+  radio.dead.insert(7);
+  Master master(radio);
+  master.start(7, 0, 20);
+  TEST_ASSERT_EQUAL(Master::Status::Failed, master.poll(1));
+  TEST_ASSERT_EQUAL_STRING("timeout", master.error());
 
   radio.startOk = false;
-  master.poll(100, out);
-  TEST_ASSERT_TRUE(contains(out.lines.back(), "\"err\":\"radio error\",\"code\":-707"));
+  TEST_ASSERT_FALSE(master.start(1, 2, 20));
+  TEST_ASSERT_EQUAL_STRING("radio error", master.error());
+  TEST_ASSERT_EQUAL(-707, master.errorCode());
   TEST_ASSERT_FALSE(master.busy());
-  master.poll(150, out);  // waits for the next period after a failed start
-  TEST_ASSERT_EQUAL(2, radio.masterStarts);
+
+  radio.startOk = true;
+  master.start(1, 3, 20);
+  radio.script = {ranging::Event::SlaveDone};  // nonsense on a master
+  TEST_ASSERT_EQUAL(Master::Status::Failed, master.poll(4));
+  TEST_ASSERT_EQUAL_STRING("radio error", master.error());
 }
 
-void test_master_slow_exchange_and_pause() {
+void test_master_wraparound_timeout() {
   FakeRadio radio;
-  ranging::Master master(radio);
-  ranging::MasterConfig c = masterConfig();
-  c.timeoutMs = 500;
-  master.configure(c);
-  CaptureOutput out;
-  master.poll(0, out);
-  radio.events.push_back(ranging::Event::MasterDone);
-  master.poll(150, out);  // took longer than the period
-  master.poll(151, out);  // next one starts right away
-  TEST_ASSERT_EQUAL(2, radio.masterStarts);
-
-  c.periodMs = 0;  // pause: aborts the running exchange
-  master.configure(c);
-  TEST_ASSERT_EQUAL(1, radio.aborts);
-  master.poll(1000, out);
-  TEST_ASSERT_EQUAL(2, radio.masterStarts);
-}
-
-void test_master_counter_wraparound() {
-  FakeRadio radio;
-  ranging::Master master(radio);
-  master.configure(masterConfig());
-  CaptureOutput out;
+  Master master(radio);
   const uint32_t t0 = 0xFFFFFFF0u;
-  master.poll(t0, out);
-  radio.events.push_back(ranging::Event::MasterDone);
-  master.poll(t0 + 2, out);
-  master.poll(t0 + 50, out);
-  TEST_ASSERT_EQUAL(1, radio.masterStarts);
-  master.poll(t0 + 100, out);  // wrapped past 0
-  TEST_ASSERT_EQUAL(2, radio.masterStarts);
+  master.start(1, t0, 20);
+  radio.script = {ranging::Event::None};
+  TEST_ASSERT_EQUAL(Master::Status::Busy, master.poll(t0 + 19));  // wrapped past 0
+  radio.script = {ranging::Event::None};
+  TEST_ASSERT_EQUAL(Master::Status::Failed, master.poll(t0 + 20));
 }
 
 // ----------------------------------------------------------- Slave ----
@@ -213,16 +126,16 @@ void test_slave_rearms_after_each_event() {
   TEST_ASSERT_EQUAL_HEX32(0x544F4603u, radio.lastAddress);
   TEST_ASSERT_TRUE(slave.armed());
 
-  radio.events.push_back(ranging::Event::SlaveDone);
+  radio.script = {ranging::Event::SlaveDone};
   slave.poll(1, out);
   TEST_ASSERT_FALSE(slave.armed());
-  TEST_ASSERT_EQUAL_STRING("{\"type\":\"response\",\"beacon\":3,\"count\":1}", out.lines.back().c_str());
+  TEST_ASSERT_EQUAL_STRING("{\"type\":\"response\",\"beacon\":3,\"count\":1}", out.last().c_str());
   slave.poll(2, out);
   TEST_ASSERT_EQUAL(2, radio.slaveStarts);
 
-  radio.events.push_back(ranging::Event::SlaveDiscard);
+  radio.script = {ranging::Event::SlaveDiscard};
   slave.poll(3, out);
-  TEST_ASSERT_EQUAL_STRING("{\"type\":\"discard\",\"beacon\":3,\"count\":1}", out.lines.back().c_str());
+  TEST_ASSERT_EQUAL_STRING("{\"type\":\"discard\",\"beacon\":3,\"count\":1}", out.last().c_str());
   slave.poll(4, out);
   TEST_ASSERT_EQUAL(3, radio.slaveStarts);
   TEST_ASSERT_EQUAL_UINT32(1, slave.responses());
@@ -266,11 +179,10 @@ int main(int, char**) {
   RUN_TEST(test_symbol_and_master_timing);
   RUN_TEST(test_exchange_timeout);
   RUN_TEST(test_power_clamp);
-  RUN_TEST(test_master_reports_distance);
+  RUN_TEST(test_master_done);
   RUN_TEST(test_master_software_timeout);
   RUN_TEST(test_master_chip_timeout_and_errors);
-  RUN_TEST(test_master_slow_exchange_and_pause);
-  RUN_TEST(test_master_counter_wraparound);
+  RUN_TEST(test_master_wraparound_timeout);
   RUN_TEST(test_slave_rearms_after_each_event);
   RUN_TEST(test_slave_retries_failed_start);
   RUN_TEST(test_slave_reconfigure_aborts);

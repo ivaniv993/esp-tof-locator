@@ -4,10 +4,10 @@
 
 #include "output.h"
 
-// SS-TWR ranging logic for both roles, on top of an abstract radio.
+// SS-TWR ranging on top of an abstract radio.
 //
-// Master (tag): every period starts one exchange with the target beacon,
-// waits for the result or a timeout and reports a `range` event.
+// Master (tag): runs one exchange with a given beacon address and reports
+// the raw result or why it failed (Poller in poller.h schedules them).
 // Slave (beacon): stays armed with its own address and re-arms after every
 // response or discarded request (RadioLib leaves ranging after each one).
 //
@@ -49,46 +49,35 @@ class Radio {
   virtual int lastError() const = 0;
 };
 
-struct MasterConfig {
-  long beacon = 1;          // number reported in events
-  uint32_t address = 0;     // its ranging address
-  double bwKhz = 1625.0;    // for raw -> metres
-  double offsetM = 0.0;     // calibration, subtracted
-  uint32_t periodMs = 200;  // 0 = paused
-  uint32_t timeoutMs = 20;  // software timeout per exchange
-};
+const char* switchName(Switch sw);  // "irq" / "timer" / nullptr
 
 class Master {
  public:
+  enum class Status : uint8_t { Idle, Busy, Done, Failed };
+
   explicit Master(Radio& radio) : radio_(radio) {}
 
-  // Applies a new configuration and restarts the cycle (aborts an exchange).
-  void configure(const MasterConfig& config);
-  void poll(uint32_t nowMs, telemetry::Output& out);
+  // Starts one exchange. False if the radio refused (then error() is set).
+  bool start(uint32_t address, uint32_t nowMs, uint32_t timeoutMs);
+  // Busy while waiting; Done or Failed exactly once, then Idle.
+  Status poll(uint32_t nowMs);
+  void abort();
 
-  const MasterConfig& config() const { return config_; }
   bool busy() const { return busy_; }
-  bool hasResult() const { return hasResult_; }
-  bool lastOk() const { return lastOk_; }
-  double lastMeters() const { return lastMeters_; }
-  uint32_t okCount() const { return ok_; }
-  uint32_t failCount() const { return failed_; }
+  const Result& result() const { return result_; }
+  const char* error() const { return error_; }  // "timeout" / "radio error"
+  int errorCode() const { return errorCode_; }
 
  private:
-  void finish(uint32_t nowMs);
-  void report(telemetry::Output& out, Event event, const Result& result);
+  Status fail(const char* error, int code);
 
   Radio& radio_;
-  MasterConfig config_;
   bool busy_ = false;
-  bool scheduled_ = false;
   uint32_t startedMs_ = 0;
-  uint32_t nextMs_ = 0;
-  bool hasResult_ = false;
-  bool lastOk_ = false;
-  double lastMeters_ = 0.0;
-  uint32_t ok_ = 0;
-  uint32_t failed_ = 0;
+  uint32_t timeoutMs_ = 0;
+  Result result_;
+  const char* error_ = nullptr;
+  int errorCode_ = 0;
 };
 
 class Slave {
@@ -116,5 +105,8 @@ class Slave {
   uint32_t responses_ = 0;
   uint32_t discards_ = 0;
 };
+
+// Wrap-safe "now is at or after when" for millisecond counters.
+inline bool reached(uint32_t now, uint32_t when) { return static_cast<int32_t>(now - when) >= 0; }
 
 }  // namespace ranging

@@ -20,33 +20,62 @@ constexpr uint32_t kAddressPrefix = 0x544F4600u;
 
 #define FIELD_OFFSET(member) offsetof(Settings, member)
 
+// Five entries of the tag's beacon table for beacon N (1-based).
+#define BEACON_FIELDS(N)                                                                        \
+  {"b" #N "on", Kind::Int, kTag, false, 0, 1, nullptr, FIELD_OFFSET(beacon[N - 1].on),         \
+   "Poll beacon " #N " (1/0)", N},                                                             \
+  {"b" #N "x", Kind::Double, kTag, false, -1e5, 1e5, nullptr, FIELD_OFFSET(beacon[N - 1].x),   \
+   "Beacon " #N " x (east), m", N},                                                            \
+  {"b" #N "y", Kind::Double, kTag, false, -1e5, 1e5, nullptr, FIELD_OFFSET(beacon[N - 1].y),   \
+   "Beacon " #N " y (north), m", N},                                                           \
+  {"b" #N "z", Kind::Double, kTag, false, -1e4, 1e4, nullptr, FIELD_OFFSET(beacon[N - 1].z),   \
+   "Beacon " #N " antenna height, m", N},                                                      \
+  {"b" #N "off", Kind::Double, kTag, false, -100.0, 100.0, nullptr,                            \
+   FIELD_OFFSET(beacon[N - 1].offset), "Beacon " #N " calibration offset, m", N}
+
 const Field kFields[] = {
     {"id", Kind::Int, kBeacon, false, 1, kMaxBeaconId, nullptr, FIELD_OFFSET(id),
-     "Beacon number, defines its ranging address"},
+     "Beacon number, defines its ranging address", 0},
     {"name", Kind::Text, kBoth, false, 0, kNameLength, nullptr, FIELD_OFFSET(name),
-     "Free text label"},
+     "Free text label", 0},
     {"freq", Kind::Double, kBoth, true, 2400.0, 2500.0, nullptr, FIELD_OFFSET(freq),
-     "Radio frequency, MHz"},
-    {"sf", Kind::Int, kBoth, true, 5, 10, nullptr, FIELD_OFFSET(sf), "LoRa spreading factor"},
+     "Radio frequency, MHz", 0},
+    {"sf", Kind::Int, kBoth, true, 5, 10, nullptr, FIELD_OFFSET(sf), "LoRa spreading factor", 0},
     {"bw", Kind::Choice, kBoth, true, 0, 0, kBandwidthNames, FIELD_OFFSET(bw),
-     "LoRa bandwidth, kHz"},
+     "LoRa bandwidth, kHz", 0},
     {"power", Kind::Int, kBoth, true, -18, 5, nullptr, FIELD_OFFSET(power),
-     "SX1280 output before the PA, dBm"},
+     "SX1280 output before the PA, dBm", 0},
     {"rfsw", Kind::Choice, kBoth, true, 0, 0, kRfSwitchNames, FIELD_OFFSET(rfsw),
-     "PA/LNA switch during ranging"},
+     "PA/LNA switch during ranging", 0},
     {"lat", Kind::Double, kBeacon, false, -90.0, 90.0, nullptr, FIELD_OFFSET(lat),
-     "Beacon latitude, degrees"},
+     "Beacon latitude, degrees (informational)", 0},
     {"lon", Kind::Double, kBeacon, false, -180.0, 180.0, nullptr, FIELD_OFFSET(lon),
-     "Beacon longitude, degrees"},
-    {"target", Kind::Int, kTag, false, 1, kMaxBeaconId, nullptr, FIELD_OFFSET(target),
-     "Beacon number to range"},
+     "Beacon longitude, degrees (informational)", 0},
+    {"samples", Kind::Int, kTag, false, 1, 15, nullptr, FIELD_OFFSET(samples),
+     "Exchanges per beacon and cycle (median)", 0},
     {"period", Kind::Int, kTag, false, 0, 10000, nullptr, FIELD_OFFSET(period),
-     "Measurement period, ms (0 = paused)"},
-    {"offset", Kind::Double, kTag, false, -100.0, 100.0, nullptr, FIELD_OFFSET(offset),
-     "Calibration offset subtracted from the distance, m"},
+     "Polling cycle period, ms (0 = paused)", 0},
+    {"height", Kind::Double, kTag, false, -1e4, 1e4, nullptr, FIELD_OFFSET(height),
+     "Tag antenna height (z), m", 0},
+    {"olat", Kind::Double, kTag, false, -90.0, 90.0, nullptr, FIELD_OFFSET(olat),
+     "Origin latitude of the local frame, degrees", 0},
+    {"olon", Kind::Double, kTag, false, -180.0, 180.0, nullptr, FIELD_OFFSET(olon),
+     "Origin longitude of the local frame, degrees", 0},
+    {"max_rms", Kind::Double, kTag, false, 0.1, 100.0, nullptr, FIELD_OFFSET(maxRms),
+     "Residual RMS above which one beacon is dropped, m", 0},
     {"rfsw_trim", Kind::Int, kTag, true, -1000, 1000, nullptr, FIELD_OFFSET(rfswTrim),
-     "Correction of the TX->RX switch timer, us"},
+     "Correction of the TX->RX switch timer, us", 0},
+    BEACON_FIELDS(1),
+    BEACON_FIELDS(2),
+    BEACON_FIELDS(3),
+    BEACON_FIELDS(4),
+    BEACON_FIELDS(5),
+    BEACON_FIELDS(6),
+    BEACON_FIELDS(7),
+    BEACON_FIELDS(8),
 };
+
+static_assert(kMaxBeaconId == 8, "BEACON_FIELDS above cover beacons 1..8");
 
 constexpr size_t kFieldCount = sizeof(kFields) / sizeof(kFields[0]);
 
@@ -95,11 +124,19 @@ void setDefaults(Settings& s) {
   s.rfsw = static_cast<long>(RfSwitch::Auto);
   s.lat = 0.0;
   s.lon = 0.0;
-  s.target = 1;
-  s.period = 200;
-  s.offset = 0.0;
+  s.samples = 5;
+  s.period = 500;
+  s.height = 0.0;
+  s.olat = 0.0;
+  s.olon = 0.0;
+  s.maxRms = 2.0;
   s.rfswTrim = 0;
+  for (uint8_t i = 0; i < kMaxBeaconId; ++i) {
+    s.beacon[i] = BeaconEntry{i < 4 ? 1L : 0L, 0.0, 0.0, 0.0, 0.0};  // the project uses 4 beacons
+  }
 }
+
+bool originSet(const Settings& s) { return !(s.olat == 0.0 && s.olon == 0.0); }
 
 long getInt(const Settings& s, const Field& f) { return member<long>(s, f); }
 double getDouble(const Settings& s, const Field& f) { return member<double>(s, f); }
