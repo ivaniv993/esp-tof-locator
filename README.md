@@ -70,3 +70,4 @@ Web Serial працює лише через HTTPS або `localhost`, тому �
 - [docs/flashing.md](docs/flashing.md): прошивка, налаштування GitHub Pages, проблеми
 - [docs/architecture.md](docs/architecture.md): модулі, налаштування, ранжування, серійний протокол, план
 - [docs/hardware-test.md](docs/hardware-test.md): перевірка на залізі (дві плати, потім чотири маяки)
+- [docs/ota.md](docs/ota.md): оновлення прошивки по Wi-Fi (точка доступу плати)

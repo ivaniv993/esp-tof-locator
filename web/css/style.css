@@ -48,6 +48,8 @@ footer { color: var(--muted); font-size: 13px; padding-bottom: 32px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin: 24px 0; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
 .card h2 { margin: 0 0 4px; font-size: 18px; }
+.card .ota { font-size: 14px; color: var(--muted); margin: 12px 0 0; }
+.card .ota a { color: var(--accent); }
 .card .version { font-family: var(--mono); font-size: 13px; color: var(--muted); margin: 0 0 16px; }
 
 button, .button {

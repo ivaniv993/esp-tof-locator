@@ -11,6 +11,12 @@ async function loadVersion(env) {
     if (!response.ok) throw new Error(response.statusText);
     const manifest = await response.json();
     target.textContent = `версія ${manifest.version}`;
+    // Version in the URL: the browser must not hand out a cached older file.
+    const link = document.querySelector(`[data-bin-for="${env}"]`);
+    if (link) {
+      link.href = `firmware/${env}/firmware.bin?v=${encodeURIComponent(manifest.version)}`;
+      link.download = `tof-${env}-${manifest.version}.bin`;
+    }
   } catch {
     target.textContent = "збірка недоступна";
   }

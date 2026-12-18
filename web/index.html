@@ -32,6 +32,7 @@
           <span slot="unsupported">Браузер не підтримує Web Serial</span>
           <span slot="not-allowed">Потрібне HTTPS-з'єднання</span>
         </esp-web-install-button>
+        <p class="ota"><a data-bin-for="beacon" href="firmware/beacon/firmware.bin" download>firmware.bin</a> — для оновлення по Wi-Fi</p>
       </article>
 
       <article class="card">
@@ -43,6 +44,7 @@
           <span slot="unsupported">Браузер не підтримує Web Serial</span>
           <span slot="not-allowed">Потрібне HTTPS-з'єднання</span>
         </esp-web-install-button>
+        <p class="ota"><a data-bin-for="tag" href="firmware/tag/firmware.bin" download>firmware.bin</a> — для оновлення по Wi-Fi</p>
       </article>
     </section>
 
@@ -53,6 +55,15 @@
       <li>Якщо плата не з'являється або прошивка не стартує: затисніть кнопку <b>BOOT</b>, коротко натисніть <b>RST</b>, відпустіть <b>BOOT</b> і спробуйте знову. Після прошивки натисніть <b>RST</b>.</li>
       <li>Не вмикайте повне стирання (erase), якщо браузер його запропонує: воно видалить налаштування пристрою (номер маяка, координати, калібрування).</li>
       <li>Після прошивки відкрийте <a href="config.html">Налаштування й консоль</a> і перевірте версію командою <code>version</code>.</li>
+    </ol>
+
+    <h2>Оновлення по Wi-Fi (без USB)</h2>
+    <ol>
+      <li>Завантажте <code>firmware.bin</code> потрібної ролі (посилання під кнопками вище), поки є інтернет.</li>
+      <li>Увімкніть режим оновлення: натисніть <b>BOOT</b> протягом 2 секунд після ввімкнення або RST (екран показує «BOOT: оновлення»), або виконайте команду <code>ota</code> у консолі. Тримати BOOT під час увімкнення не можна: тоді плата входить у режим прошивки по USB.</li>
+      <li>Підключіться до Wi-Fi мережі з екрана плати (<code>TOF-BEACON-…</code> або <code>TOF-TAG-…</code>) з паролем з екрана або вашим <code>ota_pass</code>.</li>
+      <li>Відкрийте <code>http://192.168.4.1</code>, виберіть файл і натисніть «Завантажити». Плата перевірить, що файл для її ролі, запише його й перезапуститься.</li>
+      <li>Режим оновлення сам закінчується через 10 хвилин без завантаження. Перший раз прошивку з цією функцією треба залити через USB.</li>
     </ol>
 
     <div class="notice">
