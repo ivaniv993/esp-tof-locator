@@ -1,0 +1,23 @@
+lib/app/src/app.cpp
+  s_60420c7220c17d::t_b21e1466883f1b 236-241
+lib/ota/src/role_marker.cpp
+  s_60420c7220c17d::t_62e184c4642e1d 9-13,16,18,20
+scripts/build_site.py
+  s_60420c7220c17d::t_d03211a2098b4b 25-43,96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "99f9292273e0379b24bb5d19a64979c0bb0efdb9",
+  "prompts": {},
+  "sessions": {
+    "s_60420c7220c17d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a0dd026-8721-4fc7-9ed3-d7803f034f9d",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Ivaniv <12016786+ivaniv993@users.noreply.github.com>"
+    }
+  }
+}
