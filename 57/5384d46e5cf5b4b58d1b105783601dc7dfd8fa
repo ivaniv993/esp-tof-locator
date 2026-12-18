@@ -1,0 +1,31 @@
+lib/config/src/settings.cpp
+  s_60420c7220c17d::t_7efdcda9bad654 41-42,122,165-167,208-211
+lib/config/src/settings.h
+  s_60420c7220c17d::t_fcb9a0d02f214f 18-21,39
+lib/ota/src/ota_logic.cpp
+  s_60420c7220c17d::t_789583f1e425ac 1-73
+lib/ota/src/ota_logic.h
+  s_60420c7220c17d::t_2ea7018ceb0a3d 1-67
+lib/ota/src/role_marker.cpp
+  s_60420c7220c17d::t_fef500d028cc9f 1-22
+test/test_config/test_main.cpp
+  s_60420c7220c17d::t_8ee01d859e46c1 154-170,318
+test/test_ota/test_main.cpp
+  s_60420c7220c17d::t_19a05bcdbcbdba 1-140
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "575384d46e5cf5b4b58d1b105783601dc7dfd8fa",
+  "prompts": {},
+  "sessions": {
+    "s_60420c7220c17d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a0dd026-8721-4fc7-9ed3-d7803f034f9d",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Ivaniv <12016786+ivaniv993@users.noreply.github.com>"
+    }
+  }
+}
