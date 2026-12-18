@@ -42,4 +42,10 @@ constexpr int kSdSck = 14;
 // PA. The radio module clamps every power setting to this value.
 constexpr int8_t kRadioChipMaxDbm = 5;
 
+// I2C clock of the OLED bus. The display module tells U8g2 the same clock:
+// U8g2 calls Wire.setClock() before every transfer, and re-timing the
+// running bus to another speed (its default is 400 kHz) made every OLED
+// transfer hang on the T3S3 with Arduino-ESP32 2.0.17 (see display.h).
+constexpr uint32_t kI2cClockHz = 100000;
+
 }  // namespace board
