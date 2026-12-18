@@ -11,8 +11,13 @@ namespace display {
 
 namespace {
 
-U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE, board::pins::kI2cScl,
-                                         board::pins::kI2cSda);
+// No clock/data pins here on purpose: U8g2's GPIO init (part of begin())
+// calls pinMode(OUTPUT) on every pin it was given, which on the ESP32 takes
+// SCL/SDA away from the I2C controller. The bus then looks stuck and every
+// transfer hangs until the IDF driver gives up (at least 1 s). The bus is
+// started by board::begin(); U8g2's own Wire.begin() sees it running and
+// returns without touching it.
+U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
 Diagnostics diag;
 char title[kLineLength + 1] = {0};
 char lines[kMaxLines][kLineLength + 1] = {{0}};

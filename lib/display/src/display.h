@@ -9,13 +9,12 @@
 // і, ї and є (ґ is not in the font). Each line shows at most kLineChars
 // characters and is cut at a character boundary.
 //
-// I2C: the bus is started at board::kI2cClockHz and U8g2 is told the same
-// clock. U8g2 calls Wire.setClock() before every transfer; with its default
-// 400 kHz that re-times the running bus through Arduino-ESP32 2.0.17's
-// i2cSetClock(), and on the T3S3 every transfer after that hung until the
-// IDF driver gave up (at least 1 s each): one screen took ~64 s and nothing
-// reached the display. With equal clocks those setClock() calls return at
-// once.
+// I2C: board::begin() starts the bus (pins, board::kI2cClockHz). U8g2 gets
+// no pins and the same clock. Given the pins, U8g2's GPIO init set SCL/SDA
+// to OUTPUT and so disconnected them from the I2C controller: every transfer
+// after oled.begin() hung until the IDF driver gave up (at least 1 s each),
+// one screen took ~64 s and nothing reached the display. With the same
+// clock, U8g2's Wire.setClock() before every transfer does nothing either.
 //
 // Before the display is used, one command and one data transfer are timed.
 // If they fail or are slow, or a later redraw takes longer than
