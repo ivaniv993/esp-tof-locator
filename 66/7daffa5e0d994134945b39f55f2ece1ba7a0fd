@@ -1,0 +1,31 @@
+lib/app/src/app.cpp
+  s_60420c7220c17d::t_aa9961aae31033 4,11-12,32-33,113-153,179-187,208,212-327
+lib/app/src/app.h
+  s_60420c7220c17d::t_dbc05c515626c2 44-49
+lib/board/src/board.cpp
+  s_60420c7220c17d::t_54fac0e92ea8ea 40-41
+lib/board/src/board.h
+  s_60420c7220c17d::t_d2c08091adda69 19-20
+lib/ota/src/ota_server.cpp
+  s_60420c7220c17d::t_c4f645eda2f6fc 1-161
+lib/ota/src/ota_server.h
+  s_60420c7220c17d::t_a1d3969aa1cc91 1-43
+platformio.ini
+  s_60420c7220c17d::t_2cbd1b500a1ef3 20-22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "667daffa5e0d994134945b39f55f2ece1ba7a0fd",
+  "prompts": {},
+  "sessions": {
+    "s_60420c7220c17d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a0dd026-8721-4fc7-9ed3-d7803f034f9d",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Ivaniv <12016786+ivaniv993@users.noreply.github.com>"
+    }
+  }
+}
