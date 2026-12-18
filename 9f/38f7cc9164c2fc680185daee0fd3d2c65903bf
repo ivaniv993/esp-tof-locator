@@ -1,0 +1,33 @@
+docs/architecture.md
+  s_60420c7220c17d::t_368e916c899058 12,156
+lib/app/src/app.cpp
+  s_60420c7220c17d::t_6feb7b6b18d4ee 28,65,74-78,82-87,89-105,115-116,119-120,122-123,127,131,133-134,136,142-149,166
+lib/app/src/app.h
+  s_60420c7220c17d::t_fe7ee4c94ae2f0 16-17,47-57
+lib/app/src/core_commands.cpp
+  s_60420c7220c17d::t_19c13f77f6d0b2 30-37
+lib/display/src/display.cpp
+  s_60420c7220c17d::t_55c345b4f2ba4e 17-18,22-32,35-47,52,54-55,58,61-62,79-80
+lib/display/src/display.h
+  s_60420c7220c17d::t_ae5f476e4388ce 5-6,8-11,16-17,29-33
+src/beacon/main.cpp
+  s_60420c7220c17d::t_2d840fc5a987d6 4-5,40-41,43-44,46
+src/tag/main.cpp
+  s_60420c7220c17d::t_74cdc854ff71e4 7-9,12,16,28-36,54,57,59-69,71-72,74-75,78-79,87-92,95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "9f38f7cc9164c2fc680185daee0fd3d2c65903bf",
+  "prompts": {},
+  "sessions": {
+    "s_60420c7220c17d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a0dd026-8721-4fc7-9ed3-d7803f034f9d",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Ivaniv <12016786+ivaniv993@users.noreply.github.com>"
+    }
+  }
+}
