@@ -13,6 +13,8 @@
 // begin() brings up the board, the OLED, the settings (NVS), the SX1280 and
 // the serial command shell with the commands every device has (version,
 // info, reboot, get/set/save/defaults, radio) and reports a boot event.
+// While it runs, the OLED shows the role (beacon number and name once the
+// settings are loaded) and the current start-up step.
 // Role-specific code (beacon/tag main) runs the ranging logic and watches
 // configGeneration() to pick up setting changes.
 
@@ -41,5 +43,16 @@ uint32_t configGeneration();
 
 // Short radio status for the OLED, e.g. "2450 SF8 BW1625" / "radio ERR -2".
 void radioSummary(char* buffer, size_t size);
+
+// How long the start-up took, in ms. Reported in the boot event and by
+// `info`, so a slow step can be found even when the boot event was missed.
+struct BootTimes {
+  uint32_t beforeSetup = 0;  // reset to setup(): bootloader, PSRAM, static init
+  uint32_t display = 0;      // OLED probe and first screen
+  uint32_t settings = 0;     // NVS open and settings load
+  uint32_t radio = 0;        // SX1280 init
+  uint32_t total = 0;        // reset to the end of begin()
+};
+const BootTimes& bootTimes();
 
 }  // namespace app

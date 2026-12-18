@@ -1,7 +1,8 @@
 // Beacon firmware: SX1280 ranging slave at a known position.
 //
 // Stays armed as ranging slave with the address of its beacon number
-// (`set id N`) and answers every request for that address.
+// (`set id N`) and answers every request for that address. The OLED shows
+// the beacon number and name (`set name ...`).
 
 #include <Arduino.h>
 
@@ -36,12 +37,13 @@ void draw(bool force) {
   char line0[display::kLineLength + 1];
   char line1[display::kLineLength + 1];
   char line3[display::kLineLength + 1];
-  snprintf(title, sizeof(title), "BEACON #%ld", s.id);
-  snprintf(line0, sizeof(line0), "%s", s.name[0] != '\0' ? s.name : app::version());
+  snprintf(title, sizeof(title), "МАЯК #%ld", s.id);
+  snprintf(line0, sizeof(line0), "%s", s.name[0] != '\0' ? s.name : "без імені");
   app::radioSummary(line1, sizeof(line1));
-  snprintf(line3, sizeof(line3), "resp %lu disc %lu", static_cast<unsigned long>(drawnResponses),
+  // відп = answered requests, відх = requests discarded (other address, bad packet)
+  snprintf(line3, sizeof(line3), "відп %lu  відх %lu", static_cast<unsigned long>(drawnResponses),
            static_cast<unsigned long>(drawnDiscards));
-  const char* lines[] = {line0, line1, app::radio().ok() ? "slave: listening" : "slave: no radio", line3};
+  const char* lines[] = {line0, line1, app::radio().ok() ? "слухаю запити" : "радіо не працює", line3};
   display::show(title, lines, 4);
 }
 

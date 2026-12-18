@@ -27,7 +27,14 @@ bool cmdInfo(const cli::Args&, cli::Context& ctx) {
       .field("psram", static_cast<unsigned long>(ESP.getPsramSize()))
       .field("uptime_ms", static_cast<unsigned long>(millis()))
       .field("oled", display::present())
-      .field("reset", board::resetReason());
+      .field("reset", board::resetReason())
+      .field("boot_ms", static_cast<unsigned long>(bootTimes().total))
+      .field("boot_setup_ms", static_cast<unsigned long>(bootTimes().beforeSetup))
+      .field("boot_display_ms", static_cast<unsigned long>(bootTimes().display))
+      .field("boot_settings_ms", static_cast<unsigned long>(bootTimes().settings))
+      .field("boot_radio_ms", static_cast<unsigned long>(bootTimes().radio))
+      .field("oled_last_ms", display::lastRedrawMs())
+      .field("oled_max_ms", display::maxRedrawMs());
   return true;
 }
 

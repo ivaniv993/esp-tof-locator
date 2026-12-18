@@ -9,7 +9,7 @@
 | `telemetry` | ні | `JsonLine`: JSON-рядки без купи; інтерфейс `Output`; адаптер для `Serial` | M0 |
 | `cli` | ні | Командна оболонка: розбір рядка, таблиця команд, відповіді JSON, `help` | M0 |
 | `board` | так | Піни T3S3 + SX1280 PA, USB-серійний порт, світлодіод, I2C, MAC, причина перезапуску | M0 |
-| `display` | так | Статусний екран на OLED SSD1306 (без OLED працює «вхолосту») | M0 |
+| `display` | так | Статусний екран на OLED SSD1306, UTF-8 з кирилицею (без OLED працює «вхолосту»); маяк: номер і назва, тег: координати (шир/дов, якщо задано olat/olon, інакше X/Y); під час старту: роль і поточний крок | M0 |
 | `app` | так | Спільна оболонка: ініціалізація, налаштування, радіо, базові команди, подія `boot` | M0–M1 |
 | `config` | частково | Налаштування зі схемою й перевіркою (`settings`, `store`), команди `get`/`set`/`save`/`defaults`; адаптер NVS (`nvs_storage`) | M1 |
 | `ranging` | ні | Фізика ранжування (`phy`: raw → метри, час символу, таймаути, обмеження потужності), один обмін Master, Slave, опитування всіх маяків з медіаною й калібруванням (`poller`) | M1–M2 |
@@ -153,7 +153,7 @@ save
 
 | type | Хто | Коли | Поля |
 |---|---|---|---|
-| `boot` | обидва | після старту | `role`, `version`, `mac`, `reset`, `nvs`, `radio` (+`radio_err`) |
+| `boot` | обидва | після старту | `role`, `version`, `mac`, `reset`, `nvs`, `radio` (+`radio_err`), тривалість кроків старту в мс: `ms_setup`, `ms_display`, `ms_settings`, `ms_radio`, `ms_total` (ті самі значення є в `info` як `boot_*_ms`) |
 | `range` | тег | кожен маяк у циклі | `beacon`, `m` (медіана з поправкою), `raw`, `n`/`of` (успішних / спроб), `spread` (макс − мін, м), `rssi_raw`, `sw`, `ok`; при невдачі `ok:false`, `err` (`timeout` / `radio error`), `code` |
 | `position` | тег | після кожного циклу | `x`, `y` (м), `hdop`, `rms`, `n`, `excluded`, `lat`/`lon` (якщо задано `olat`/`olon`), `ok`; при невдачі `err` (`need 3 beacons` / `geometry` / `no convergence`) |
 | `calibration` | тег | кінець калібрування | `beacon`, `n`/`of`, `measured`, `true`, `offset`, `spread`, `saved:false`, `ok` |

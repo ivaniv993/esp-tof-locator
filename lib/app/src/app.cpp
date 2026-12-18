@@ -25,6 +25,7 @@ config::Store* store = nullptr;
 radio::Sx1280Radio sx1280;
 uint32_t generation = 0;
 bool nvsOk = false;
+BootTimes boot;
 
 radio::Params radioParams(const config::Settings& s) {
   radio::Params p;
@@ -61,7 +62,7 @@ bool cmdRadio(const cli::Args&, cli::Context& ctx) {
 }
 
 void reportBoot() {
-  telemetry::JsonLineBuf<256> event;
+  telemetry::JsonLineBuf<320> event;
   event.field("type", "boot")
       .field("role", roleName(currentRole))
       .field("version", version())
@@ -70,16 +71,38 @@ void reportBoot() {
       .field("nvs", nvsOk)
       .field("radio", sx1280.ok());
   if (!sx1280.ok()) event.field("radio_err", sx1280.lastError());
+  event.field("ms_setup", static_cast<unsigned long>(boot.beforeSetup))
+      .field("ms_display", static_cast<unsigned long>(boot.display))
+      .field("ms_settings", static_cast<unsigned long>(boot.settings))
+      .field("ms_radio", static_cast<unsigned long>(boot.radio))
+      .field("ms_total", static_cast<unsigned long>(boot.total));
   serialOutput.line(event.finish());
 }
 
-void showSplash() {
+// Start-up screen: the role (beacon number and name once the settings are
+// loaded) and the step that is running now, so the OLED is never blank
+// while a slow step runs. The role mains replace it with their own screen.
+void showStage(const char* stage, bool settingsLoaded) {
+  const bool beacon = currentRole == Role::Beacon;
+  char title[display::kLineLength + 1];
   char line0[display::kLineLength + 1];
-  char line2[display::kLineLength + 1];
-  snprintf(line0, sizeof(line0), "fw %s", version());
-  radioSummary(line2, sizeof(line2));
-  const char* lines[] = {line0, board::macString(), line2, ""};
-  display::show(currentRole == Role::Beacon ? "ToF BEACON" : "ToF TAG", lines, 4);
+  char line3[display::kLineLength + 1];
+  if (beacon && settingsLoaded) {
+    snprintf(title, sizeof(title), "МАЯК #%ld", store->settings().id);
+  } else {
+    snprintf(title, sizeof(title), "%s", beacon ? "МАЯК" : "ТЕГ");
+  }
+  if (!settingsLoaded) {
+    line0[0] = '\0';
+  } else if (beacon) {
+    const char* name = store->settings().name;
+    snprintf(line0, sizeof(line0), "%s", name[0] != '\0' ? name : "без імені");
+  } else {
+    snprintf(line0, sizeof(line0), "координат ще немає");
+  }
+  snprintf(line3, sizeof(line3), "fw %s", version());
+  const char* lines[] = {line0, "", stage, line3};
+  display::show(title, lines, 4);
 }
 
 }  // namespace
@@ -89,23 +112,41 @@ const char* roleName(Role role) { return role == Role::Beacon ? "beacon" : "tag"
 const char* version() { return FW_VERSION; }
 
 void begin(Role role) {
+  boot = BootTimes();
+  boot.beforeSetup = millis();
   currentRole = role;
   board::begin();
+
+  uint32_t t = millis();
   display::begin();
+  showStage("старт: налаштування", false);
+  boot.display = millis() - t;
 
   static config::Store settingsStore(role == Role::Beacon ? config::kBeacon : config::kTag, nvs);
   store = &settingsStore;
+  t = millis();
   nvsOk = nvs.begin();
   store->load();
   store->onChange(onSettingsChange, nullptr);
+  boot.settings = millis() - t;
 
+  showStage("старт: радіо", true);
+  t = millis();
   sx1280.begin(radioParams(store->settings()));
+  boot.radio = millis() - t;
 
   registerCoreCommands(commandShell);
   store->registerCommands(commandShell);
   commandShell.add({"radio", "radio", "SX1280 status and parameters", cmdRadio, nullptr});
 
-  showSplash();
+  if (sx1280.ok()) {
+    showStage("старт завершено", true);
+  } else {
+    char err[display::kLineLength + 1];
+    snprintf(err, sizeof(err), "радіо: помилка %d", sx1280.lastError());
+    showStage(err, true);
+  }
+  boot.total = millis();
   reportBoot();
 }
 
@@ -122,6 +163,7 @@ telemetry::Output& out() { return serialOutput; }
 config::Store& settings() { return *store; }
 radio::Sx1280Radio& radio() { return sx1280; }
 uint32_t configGeneration() { return generation; }
+const BootTimes& bootTimes() { return boot; }
 
 void radioSummary(char* buffer, size_t size) {
   if (!sx1280.ok()) {

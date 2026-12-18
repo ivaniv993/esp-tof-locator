@@ -4,11 +4,16 @@
 // Polls every enabled beacon (`beacon <n> on`), takes the median of
 // `samples` exchanges per beacon, solves the 2D position after every cycle
 // and reports `range` / `position` events (lib/locator).
+//
+// The OLED shows the computed position: latitude/longitude when the origin
+// of the local frame is set (olat/olon), local X/Y metres otherwise.
 
 #include <Arduino.h>
+#include <string.h>
 
 #include "app.h"
 #include "display.h"
+#include "geo.h"
 #include "locator.h"
 
 namespace {
@@ -19,6 +24,15 @@ uint32_t seenGeneration = 0;
 uint32_t drawnCycles = UINT32_MAX;
 bool drawnCalibrating = false;
 uint32_t lastDrawMs = 0;
+
+// Solver errors (lib/solver) as shown on the OLED.
+const char* fixErrorText(const char* err) {
+  if (err == nullptr) return "немає позиції";
+  if (strcmp(err, "need 3 beacons") == 0) return "треба 3 маяки";
+  if (strcmp(err, "geometry") == 0) return "погана геометрія";
+  if (strcmp(err, "no convergence") == 0) return "не сходиться";
+  return err;
+}
 
 void draw(bool force) {
   const ranging::Poller& poller = tagLocator->poller();
@@ -37,21 +51,32 @@ void draw(bool force) {
   char line3[display::kLineLength + 1];
 
   if (poller.calibrating()) {
-    snprintf(line0, sizeof(line0), "calibrating...");
+    snprintf(line0, sizeof(line0), "калібрування...");
     line1[0] = '\0';
   } else if (!tagLocator->hasFix()) {
-    snprintf(line0, sizeof(line0), s.period == 0 ? "paused (period 0)" : "waiting...");
+    snprintf(line0, sizeof(line0), "%s", s.period == 0 ? "пауза (period 0)" : "шукаю маяки...");
     line1[0] = '\0';
+  } else if (fix.ok && config::originSet(s)) {
+    geo::Origin origin;
+    origin.lat = s.olat;
+    origin.lon = s.olon;
+    geo::Enu local;
+    local.e = fix.x;
+    local.n = fix.y;
+    local.u = s.height;
+    const geo::Geodetic g = geo::fromEnu(origin, local);
+    snprintf(line0, sizeof(line0), "шир %.7f", g.lat);
+    snprintf(line1, sizeof(line1), "дов %.7f", g.lon);
   } else if (fix.ok) {
-    snprintf(line0, sizeof(line0), "X%.2f Y%.2f", fix.x, fix.y);
-    snprintf(line1, sizeof(line1), "hdop%.1f rms%.2f n%u", fix.hdop, fix.rms, static_cast<unsigned>(fix.used));
+    snprintf(line0, sizeof(line0), "X %.2f м", fix.x);
+    snprintf(line1, sizeof(line1), "Y %.2f м", fix.y);
   } else {
-    snprintf(line0, sizeof(line0), "no fix: %s", fix.err);
-    line1[0] = '\0';
+    snprintf(line0, sizeof(line0), "немає позиції");
+    snprintf(line1, sizeof(line1), "%s", fixErrorText(fix.err));
   }
 
-  // Which beacons answered in the last cycle, e.g. "ok 1 2 4 / 4".
-  size_t pos = static_cast<size_t>(snprintf(line2, sizeof(line2), "ok"));
+  // Which beacons answered in the last cycle, e.g. "маяки 1 2 4 / 4".
+  size_t pos = static_cast<size_t>(snprintf(line2, sizeof(line2), "маяки"));
   for (size_t i = 0; i < poller.rangeCount() && pos < sizeof(line2); ++i) {
     if (!poller.ranges()[i].ok) continue;
     pos += static_cast<size_t>(snprintf(line2 + pos, sizeof(line2) - pos, " %ld", poller.ranges()[i].id));
@@ -59,10 +84,15 @@ void draw(bool force) {
   if (pos < sizeof(line2)) {
     snprintf(line2 + pos, sizeof(line2) - pos, " / %u", static_cast<unsigned>(poller.config().count));
   }
-  app::radioSummary(line3, sizeof(line3));
+
+  if (fix.ok && tagLocator->hasFix() && !poller.calibrating()) {
+    snprintf(line3, sizeof(line3), "hdop %.1f rms %.2f", fix.hdop, fix.rms);
+  } else {
+    app::radioSummary(line3, sizeof(line3));
+  }
 
   const char* lines[] = {line0, line1, line2, line3};
-  display::show("ToF TAG", lines, 4);
+  display::show("ТЕГ", lines, 4);
 }
 
 }  // namespace
