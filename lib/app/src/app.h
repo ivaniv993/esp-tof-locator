@@ -41,6 +41,12 @@ radio::Sx1280Radio& radio();
 // reconfigured when the role code sees the new value).
 uint32_t configGeneration();
 
+// Wi-Fi update mode (docs/ota.md): stops ranging, starts the access point
+// with the upload page and restarts the device after an update or
+// ota::kIdleTimeoutMs without one. Entered by BOOT within ota::kBootWindowMs
+// after the start or by the `ota` command. Never returns.
+[[noreturn]] void runUpdateMode(const char* reason);
+
 // Short radio status for the OLED, e.g. "2450 SF8 BW1625" / "radio ERR -2".
 void radioSummary(char* buffer, size_t size);
 

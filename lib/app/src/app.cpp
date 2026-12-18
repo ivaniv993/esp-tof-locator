@@ -1,12 +1,15 @@
 #include "app.h"
 
 #include <Arduino.h>
+#include <string.h>
 
 #include "board.h"
 #include "core_commands.h"
 #include "display.h"
 #include "json_line.h"
 #include "nvs_storage.h"
+#include "ota_logic.h"
+#include "ota_server.h"
 #include "stream_output.h"
 
 #ifndef FW_VERSION
@@ -26,6 +29,8 @@ radio::Sx1280Radio sx1280;
 uint32_t generation = 0;
 bool nvsOk = false;
 BootTimes boot;
+bool updateRequested = false;  // `ota` command: enter the update mode from poll()
+bool inUpdateMode = false;
 
 radio::Params radioParams(const config::Settings& s) {
   radio::Params p;
@@ -105,6 +110,47 @@ void showStage(const char* stage, bool settingsLoaded) {
   display::show(title, lines, 4);
 }
 
+// ---------------------------------------------------- Wi-Fi update mode ----
+
+// True if BOOT is pressed (debounced) within `windowMs`; the OLED says so
+// meanwhile. Holding BOOT through the reset itself never gets here: GPIO0 is
+// a strapping pin and the ESP32-S3 starts its ROM download mode instead.
+bool bootPressedWithin(uint32_t windowMs) {
+  showStage("BOOT: оновлення", true);
+  const uint32_t start = millis();
+  uint32_t lowSince = 0;
+  bool low = false;
+  while (millis() - start < windowMs) {
+    if (digitalRead(board::pins::kBootButton) == LOW) {
+      if (!low) {
+        low = true;
+        lowSince = millis();
+      } else if (millis() - lowSince >= 50) {
+        return true;
+      }
+    } else {
+      low = false;
+    }
+    delay(5);
+  }
+  return false;
+}
+
+bool cmdOta(const cli::Args&, cli::Context& ctx) {
+  if (inUpdateMode) {
+    ctx.reply.field("err", "already in update mode");
+    return false;
+  }
+  updateRequested = true;  // poll() enters the update mode after this reply is out
+  ctx.reply.field("msg", "entering update mode");
+  return true;
+}
+
+void showUpdateScreen(const char* ssid, const char* passwordLine, const char* status) {
+  const char* lines[] = {ssid, passwordLine, "192.168.4.1", status};
+  display::show("ОНОВЛЕННЯ", lines, 4);
+}
+
 }  // namespace
 
 const char* roleName(Role role) { return role == Role::Beacon ? "beacon" : "tag"; }
@@ -130,14 +176,19 @@ void begin(Role role) {
   store->onChange(onSettingsChange, nullptr);
   boot.settings = millis() - t;
 
+  registerCoreCommands(commandShell);
+  store->registerCommands(commandShell);
+  commandShell.add({"radio", "radio", "SX1280 status and parameters", cmdRadio, nullptr});
+  commandShell.add({"ota", "ota", "Wi-Fi update mode (docs/ota.md)", cmdOta, nullptr});
+
+  // Before the radio, so that a fault in the rest of the start cannot lock
+  // the update mode out.
+  if (bootPressedWithin(ota::kBootWindowMs)) runUpdateMode("button");
+
   showStage("старт: радіо", true);
   t = millis();
   sx1280.begin(radioParams(store->settings()));
   boot.radio = millis() - t;
-
-  registerCoreCommands(commandShell);
-  store->registerCommands(commandShell);
-  commandShell.add({"radio", "radio", "SX1280 status and parameters", cmdRadio, nullptr});
 
   if (sx1280.ok()) {
     showStage("старт завершено", true);
@@ -154,7 +205,124 @@ void poll() {
   while (Serial.available() > 0) {
     commandShell.feed(static_cast<char>(Serial.read()), serialOutput);
   }
+  if (updateRequested) runUpdateMode("command");
   board::heartbeat(millis());
+}
+
+void runUpdateMode(const char* reason) {
+  inUpdateMode = true;
+  updateRequested = false;
+  sx1280.abort();  // stop ranging: Wi-Fi uses the same 2.4 GHz band
+
+  const config::Settings& s = store->settings();
+  const bool beacon = currentRole == Role::Beacon;
+  uint8_t mac[6] = {0};
+  board::macBytes(mac);
+  char ssid[ota::kSsidSize];
+  ota::makeSsid(ssid, sizeof(ssid), beacon, s.id, mac);
+  const bool ownPasswordOk = ota::validPassword(s.otaPass);
+  const char* password = ownPasswordOk ? s.otaPass : config::kDefaultOtaPassword;
+  // Only the factory password is shown: an own one stays off the screen.
+  char passwordLine[display::kLineLength + 1];
+  if (strcmp(password, config::kDefaultOtaPassword) == 0) {
+    snprintf(passwordLine, sizeof(passwordLine), "пароль %s", password);
+  } else {
+    snprintf(passwordLine, sizeof(passwordLine), "пароль: ota_pass");
+  }
+
+  ota::ServerConfig cfg;
+  cfg.ssid = ssid;
+  cfg.password = password;
+  cfg.ownRole = roleName(currentRole);
+  cfg.otherRole = roleName(beacon ? Role::Tag : Role::Beacon);
+  cfg.version = version();
+  cfg.mac = board::macString();
+  const bool started = ota::start(cfg);
+
+  telemetry::JsonLineBuf<320> ready;
+  ready.field("type", "ota")
+      .field("state", started ? "ready" : "failed")
+      .field("reason", reason)
+      .field("ssid", ssid)
+      .field("ip", "192.168.4.1")
+      .field("timeout_s", static_cast<unsigned long>(ota::kIdleTimeoutMs / 1000));
+  if (!ownPasswordOk) ready.field("warn", "ota_pass is not a valid WPA2 password, the factory one is used");
+  if (!started) ready.field("err", "access point did not start");
+  serialOutput.line(ready.finish());
+
+  if (!started) {
+    showUpdateScreen(ssid, passwordLine, "Wi-Fi не стартував");
+    delay(5000);
+    ESP.restart();
+  }
+
+  ota::Phase shown = ota::Phase::Waiting;
+  uint32_t drawnAt = 0;
+  bool redraw = true;
+  for (;;) {
+    ota::poll();
+    while (Serial.available() > 0) {  // the console keeps working
+      commandShell.feed(static_cast<char>(Serial.read()), serialOutput);
+    }
+    const uint32_t now = millis();
+    board::heartbeat(now, 250);  // fast blink: update mode
+    const ota::Progress& p = ota::progress();
+
+    if (p.phase != shown) {
+      shown = p.phase;
+      redraw = true;
+      telemetry::JsonLineBuf<192> e;
+      e.field("type", "ota");
+      switch (p.phase) {
+        case ota::Phase::Waiting: e.field("state", "ready"); break;
+        case ota::Phase::Receiving: e.field("state", "receiving"); break;
+        case ota::Phase::Done:
+          e.field("state", "done").field("bytes", static_cast<unsigned long>(p.received));
+          break;
+        case ota::Phase::Failed: e.field("state", "failed").field("err", p.error != nullptr ? p.error : "?"); break;
+      }
+      serialOutput.line(e.finish());
+    }
+
+    if (p.phase == ota::Phase::Done) {
+      showUpdateScreen(ssid, passwordLine, "готово, перезапуск");
+      const uint32_t until = millis() + 1500;  // let the HTTP reply go out
+      while (static_cast<int32_t>(until - millis()) > 0) {
+        ota::poll();
+        delay(5);
+      }
+      ESP.restart();
+    }
+
+    const uint32_t idle = now - p.lastActivityMs;
+    if (p.phase != ota::Phase::Receiving && idle >= ota::kIdleTimeoutMs) {
+      telemetry::JsonLineBuf<64> e;
+      e.field("type", "ota").field("state", "timeout");
+      serialOutput.line(e.finish());
+      delay(100);
+      ESP.restart();
+    }
+
+    if (redraw || now - drawnAt >= 1000) {
+      redraw = false;
+      drawnAt = now;
+      const unsigned long left = idle >= ota::kIdleTimeoutMs ? 0 : (ota::kIdleTimeoutMs - idle) / 1000;
+      char status[display::kLineLength + 1];
+      switch (p.phase) {
+        case ota::Phase::Receiving:
+          snprintf(status, sizeof(status), "запис %lu КБ", static_cast<unsigned long>(p.received / 1024));
+          break;
+        case ota::Phase::Failed:
+          snprintf(status, sizeof(status), "помилка, ще %lu:%02lu", left / 60, left % 60);
+          break;
+        default:
+          snprintf(status, sizeof(status), "чекаю файл %lu:%02lu", left / 60, left % 60);
+          break;
+      }
+      showUpdateScreen(ssid, passwordLine, status);
+    }
+    delay(2);
+  }
 }
 
 Role role() { return currentRole; }

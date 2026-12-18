@@ -16,6 +16,8 @@ void heartbeat(uint32_t nowMs, uint32_t periodMs = 1000);
 
 // "AA:BB:CC:DD:EE:FF" of the ESP32's base MAC, unique per board.
 const char* macString();
+// The same MAC as 6 bytes.
+void macBytes(uint8_t out[6]);
 
 // Human-readable reason for the last reset ("power-on", "software", ...).
 const char* resetReason();

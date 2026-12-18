@@ -37,6 +37,8 @@ const char* macString() {
   return text;
 }
 
+void macBytes(uint8_t out[6]) { esp_read_mac(out, ESP_MAC_WIFI_STA); }
+
 const char* resetReason() {
   switch (esp_reset_reason()) {
     case ESP_RST_POWERON: return "power-on";
