@@ -1,0 +1,19 @@
+docs/ota.md
+  s_60420c7220c17d::t_4d26bb577316c6 1-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "5eb4de5ba9bba7da9f0eda5e429373fdaa39dff0",
+  "prompts": {},
+  "sessions": {
+    "s_60420c7220c17d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a0dd026-8721-4fc7-9ed3-d7803f034f9d",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Ivaniv <12016786+ivaniv993@users.noreply.github.com>"
+    }
+  }
+}
