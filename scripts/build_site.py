@@ -22,6 +22,25 @@ CHIP_FAMILIES = {
     "esp32c3": "ESP32-C3",
 }
 
+# Each role's firmware.bin must carry its own role marker (lib/ota/src/
+# role_marker.cpp) and not the other's, or the Wi-Fi update mode of the boards
+# refuses it. Checked here so that such an image is never published.
+OTHER_ROLE = {"beacon": "tag", "tag": "beacon"}
+
+
+def check_role_marker(env_name, firmware_path):
+    if env_name not in OTHER_ROLE:
+        return
+    with open(firmware_path, "rb") as f:
+        data = f.read()
+    own = b"TOF-ROLE=" + env_name.encode() + b"\0"
+    other = b"TOF-ROLE=" + OTHER_ROLE[env_name].encode() + b"\0"
+    if own not in data:
+        raise SystemExit("%s: firmware.bin has no %r marker; Wi-Fi updates would refuse it" % (env_name, own))
+    if other in data:
+        raise SystemExit("%s: firmware.bin carries the other role's marker %r" % (env_name, other))
+
+
 TITLES = {
     "beacon": "ESP ToF Locator: маяк",
     "tag": "ESP ToF Locator: тег",
@@ -74,6 +93,7 @@ def main(argv=None):
         for p in info["parts"]:
             if not os.path.isfile(os.path.join(args.dist, env_name, p["path"])):
                 raise FileNotFoundError("%s: missing %s" % (env_name, p["path"]))
+        check_role_marker(env_name, os.path.join(args.dist, env_name, "firmware.bin"))
 
         shutil.copytree(
             os.path.join(args.dist, env_name), os.path.join(args.out, "firmware", env_name)

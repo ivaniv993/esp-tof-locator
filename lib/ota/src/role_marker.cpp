@@ -6,13 +6,18 @@
 // firmware of that role: it is spelled out here, once per build, and nowhere
 // else (MarkerMatcher assembles its search pattern at run time).
 // FW_ROLE_BEACON / FW_ROLE_TAG come from platformio.ini.
+//
+// The marker stays in the image only because the update mode reads it
+// through imageRole(): the linker drops unreferenced data (--gc-sections),
+// whatever attributes it has. scripts/build_site.py fails the build if a
+// published firmware.bin lacks its marker.
 
 #if defined(FW_ROLE_BEACON)
-extern "C" const char kTofRoleMarker[] __attribute__((used)) = "TOF-ROLE=beacon";
+extern "C" const char kTofRoleMarker[] = "TOF-ROLE=beacon";
 #elif defined(FW_ROLE_TAG)
-extern "C" const char kTofRoleMarker[] __attribute__((used)) = "TOF-ROLE=tag";
+extern "C" const char kTofRoleMarker[] = "TOF-ROLE=tag";
 #else
-extern "C" const char kTofRoleMarker[] __attribute__((used)) = "TOF-ROLE=none";  // host tests
+extern "C" const char kTofRoleMarker[] = "TOF-ROLE=none";  // host tests
 #endif
 
 namespace ota {

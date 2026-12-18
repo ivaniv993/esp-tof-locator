@@ -233,8 +233,12 @@ void runUpdateMode(const char* reason) {
   ota::ServerConfig cfg;
   cfg.ssid = ssid;
   cfg.password = password;
-  cfg.ownRole = roleName(currentRole);
-  cfg.otherRole = roleName(beacon ? Role::Tag : Role::Beacon);
+  // This firmware's role marker (role_marker.cpp). Reading it here is also
+  // what keeps it in the image: the linker (--gc-sections) drops data that
+  // nothing refers to, and an image without its marker is refused by the
+  // update mode of every board.
+  cfg.ownRole = ota::imageRole();
+  cfg.otherRole = strcmp(cfg.ownRole, "beacon") == 0 ? "tag" : "beacon";
   cfg.version = version();
   cfg.mac = board::macString();
   const bool started = ota::start(cfg);
