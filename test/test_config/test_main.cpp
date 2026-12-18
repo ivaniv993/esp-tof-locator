@@ -151,6 +151,23 @@ void test_set_from_text_validates() {
   TEST_ASSERT_FALSE(config::setFromText(s, freq, "nan", &err));
 }
 
+void test_ota_password_setting() {
+  config::Settings s;
+  config::setDefaults(s);
+  TEST_ASSERT_EQUAL_STRING("tof-update", s.otaPass);
+  const config::Field& f = *config::findField("ota_pass");
+  TEST_ASSERT_EQUAL(config::kBoth, f.roles);
+  const char* err = nullptr;
+  TEST_ASSERT_FALSE(config::setFromText(s, f, "1234567", &err));  // WPA2 needs 8
+  TEST_ASSERT_EQUAL_STRING("too short", err);
+  TEST_ASSERT_FALSE(config::setFromText(s, f, "a password that is far too long", &err));
+  TEST_ASSERT_EQUAL_STRING("too long or invalid characters", err);
+  TEST_ASSERT_TRUE(config::setFromText(s, f, "field-2026", &err));
+  TEST_ASSERT_EQUAL_STRING("field-2026", s.otaPass);
+  // the name may still be empty
+  TEST_ASSERT_TRUE(config::setFromText(s, *config::findField("name"), "", &err));
+}
+
 void test_beacon_address() {
   TEST_ASSERT_EQUAL_HEX32(0x544F4601u, config::beaconAddress(1));
   TEST_ASSERT_EQUAL_HEX32(0x544F4604u, config::beaconAddress(4));
@@ -298,6 +315,7 @@ int main(int, char**) {
   RUN_TEST(test_schema_keys_are_unique_and_nvs_safe);
   RUN_TEST(test_defaults_are_valid);
   RUN_TEST(test_set_from_text_validates);
+  RUN_TEST(test_ota_password_setting);
   RUN_TEST(test_beacon_address);
   RUN_TEST(test_load_ignores_invalid_and_missing_values);
   RUN_TEST(test_save_writes_only_role_fields);

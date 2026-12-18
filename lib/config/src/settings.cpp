@@ -38,6 +38,8 @@ const Field kFields[] = {
      "Beacon number, defines its ranging address", 0},
     {"name", Kind::Text, kBoth, false, 0, kNameLength, nullptr, FIELD_OFFSET(name),
      "Free text label", 0},
+    {"ota_pass", Kind::Text, kBoth, false, 8, kNameLength, nullptr, FIELD_OFFSET(otaPass),
+     "Wi-Fi password of the update mode, 8..23 ASCII characters", 0},
     {"freq", Kind::Double, kBoth, true, 2400.0, 2500.0, nullptr, FIELD_OFFSET(freq),
      "Radio frequency, MHz", 0},
     {"sf", Kind::Int, kBoth, true, 5, 10, nullptr, FIELD_OFFSET(sf), "LoRa spreading factor", 0},
@@ -117,6 +119,7 @@ void setDefaults(Settings& s) {
   memset(&s, 0, sizeof(s));
   s.id = 1;
   s.name[0] = '\0';
+  strcpy(s.otaPass, kDefaultOtaPassword);
   s.freq = 2450.0;
   s.sf = 8;
   s.bw = 2;  // 1625 kHz: best ranging resolution
@@ -159,7 +162,9 @@ bool putDouble(Settings& s, const Field& f, double v) {
 }
 
 bool putText(Settings& s, const Field& f, const char* v) {
-  if (f.kind != Kind::Text || v == nullptr || strlen(v) > static_cast<size_t>(f.max)) return false;
+  if (f.kind != Kind::Text || v == nullptr) return false;
+  const size_t n = strlen(v);
+  if (n < static_cast<size_t>(f.min) || n > static_cast<size_t>(f.max)) return false;
   for (const char* p = v; *p != '\0'; ++p) {
     if (static_cast<unsigned char>(*p) < 0x20) return false;
   }
@@ -200,6 +205,10 @@ bool setFromText(Settings& s, const Field& f, const char* text, const char** err
       return true;
     }
     case Kind::Text:
+      if (strlen(text) < static_cast<size_t>(f.min)) {
+        *err = "too short";
+        return false;
+      }
       if (!putText(s, f, text)) {
         *err = "too long or invalid characters";
         return false;

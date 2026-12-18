@@ -15,7 +15,10 @@ enum RoleMask : uint8_t { kBeacon = 1, kTag = 2, kBoth = kBeacon | kTag };
 // RF switch handling during ranging, see lib/radio/src/radio.h.
 enum class RfSwitch : uint8_t { Auto = 0, HoldRx = 1, HoldTx = 2, Off = 3 };
 
-constexpr size_t kNameLength = 23;
+constexpr size_t kNameLength = 23;  // longest text setting (name, ota_pass)
+// Factory Wi-Fi password of the update mode (docs/ota.md). The repository is
+// public, so it is known: change it with `set ota_pass ...` and `save`.
+constexpr char kDefaultOtaPassword[] = "tof-update";
 constexpr uint8_t kMaxBeaconId = 8;
 
 // What the tag knows about one beacon (keys b<N>on, b<N>x, b<N>y, b<N>z,
@@ -33,6 +36,7 @@ struct Settings {
   // identity
   long id;                      // beacon number 1..kMaxBeaconId (beacon)
   char name[kNameLength + 1];   // free text label
+  char otaPass[kNameLength + 1];  // Wi-Fi password of the update mode, 8..23 ASCII characters
   // radio, must be identical on the tag and all beacons
   double freq;                  // MHz
   long sf;                      // spreading factor 5..10 (ranging limit)
