@@ -69,8 +69,7 @@ void reportBoot() {
       .field("mac", board::macString())
       .field("reset", board::resetReason())
       .field("nvs", nvsOk)
-      .field("radio", sx1280.ok())
-      .field("oled", display::stateName(display::diagnostics().state));
+      .field("radio", sx1280.ok());
   if (!sx1280.ok()) event.field("radio_err", sx1280.lastError());
   event.field("ms_setup", static_cast<unsigned long>(boot.beforeSetup))
       .field("ms_display", static_cast<unsigned long>(boot.display))

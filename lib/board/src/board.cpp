@@ -16,7 +16,7 @@ void begin() {
   pinMode(pins::kLed, OUTPUT);
   digitalWrite(pins::kLed, LOW);
   pinMode(pins::kBootButton, INPUT_PULLUP);
-  Wire.begin(pins::kI2cSda, pins::kI2cScl, kI2cClockHz);
+  Wire.begin(pins::kI2cSda, pins::kI2cScl);
 }
 
 void heartbeat(uint32_t nowMs, uint32_t periodMs) {

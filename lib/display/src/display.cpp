@@ -18,7 +18,9 @@ namespace {
 // started by board::begin(); U8g2's own Wire.begin() sees it running and
 // returns without touching it.
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C oled(U8G2_R0, U8X8_PIN_NONE);
-Diagnostics diag;
+bool found = false;
+unsigned long lastRedraw = 0;
+unsigned long maxRedraw = 0;
 char title[kLineLength + 1] = {0};
 char lines[kMaxLines][kLineLength + 1] = {{0}};
 
@@ -50,20 +52,8 @@ void copyText(char* dst, const char* src) {
   dst[bytes] = '\0';
 }
 
-Transfer timedWrite(const uint8_t* bytes, size_t count) {
-  Transfer t;
-  const unsigned long start = micros();
-  Wire.beginTransmission(board::pins::kOledAddress);
-  if (count > 0) Wire.write(bytes, count);
-  t.err = Wire.endTransmission();
-  t.us = micros() - start;
-  return t;
-}
-
-bool passed(const Transfer& t) { return t.err == 0 && t.us < kSlowTransferUs; }
-
 void redraw() {
-  if (diag.state != State::Ok) return;
+  if (!found) return;
   const unsigned long start = millis();
   oled.clearBuffer();
   oled.setFont(u8g2_font_6x12_t_cyrillic);
@@ -73,80 +63,26 @@ void redraw() {
     oled.drawUTF8(0, 25 + static_cast<int>(i) * 12, lines[i]);
   }
   oled.sendBuffer();
-  diag.lastRedrawMs = millis() - start;
-  if (diag.lastRedrawMs > diag.maxRedrawMs) diag.maxRedrawMs = diag.lastRedrawMs;
-  ++diag.redraws;
-  // Never let the display stall the device again: switch it off.
-  if (diag.lastRedrawMs > kMaxRedrawMs) diag.state = State::Slow;
-}
-
-// Probe, test transfers, then U8g2 init and a redraw if they pass.
-bool bringUp() {
-  diag.command = Transfer();
-  diag.data = Transfer();
-  diag.probe = timedWrite(nullptr, 0);
-  if (diag.probe.err == 2) {
-    diag.state = State::Absent;
-    return false;
-  }
-  if (diag.probe.err == 0) {
-    static const uint8_t kNop[] = {0x00, 0xE3};  // command stream: NOP
-    diag.command = timedWrite(kNop, sizeof(kNop));
-  }
-  if (diag.command.err == 0) {
-    uint8_t blank[25] = {0x40};  // data stream: 24 blank bytes at the RAM pointer
-    diag.data = timedWrite(blank, sizeof(blank));
-  }
-  if (!passed(diag.probe) || !passed(diag.command) || !passed(diag.data)) {
-    const bool error = diag.probe.err != 0 || diag.command.err != 0 || diag.data.err != 0;
-    diag.state = error ? State::I2cError : State::Slow;
-    return false;
-  }
-
-  // Same clock as the bus, so U8g2's Wire.setClock() per transfer is a no-op.
-  oled.setBusClock(diag.busClockHz);
-  const unsigned long start = millis();
-  oled.begin();
-  diag.initMs = millis() - start;
-  if (diag.initMs > kMaxRedrawMs) {
-    diag.state = State::Slow;
-    return false;
-  }
-  diag.state = State::Ok;
-  redraw();
-  return diag.state == State::Ok;
+  lastRedraw = millis() - start;
+  if (lastRedraw > maxRedraw) maxRedraw = lastRedraw;
 }
 
 }  // namespace
 
 bool begin() {
-  diag = Diagnostics();
-  diag.busClockHz = board::kI2cClockHz;
-  return bringUp();
-}
-
-bool present() { return diag.state == State::Ok; }
-
-const Diagnostics& diagnostics() { return diag; }
-
-const char* stateName(State state) {
-  switch (state) {
-    case State::Absent: return "absent";
-    case State::Ok: return "ok";
-    case State::I2cError: return "i2c error";
-    case State::Slow: return "slow";
+  // Probe first: u8g2 does not report a missing display.
+  Wire.beginTransmission(board::pins::kOledAddress);
+  found = Wire.endTransmission() == 0;
+  if (found) {
+    oled.begin();
+    redraw();
   }
-  return "?";
+  return found;
 }
 
-bool retest() { return bringUp(); }
-
-bool restartBus(unsigned long hz) {
-  Wire.end();
-  Wire.begin(board::pins::kI2cSda, board::pins::kI2cScl, static_cast<uint32_t>(hz));
-  diag.busClockHz = hz;
-  return bringUp();
-}
+bool present() { return found; }
+unsigned long lastRedrawMs() { return lastRedraw; }
+unsigned long maxRedrawMs() { return maxRedraw; }
 
 void show(const char* newTitle, const char* const* newLines, size_t lineCount) {
   copyText(title, newTitle);
