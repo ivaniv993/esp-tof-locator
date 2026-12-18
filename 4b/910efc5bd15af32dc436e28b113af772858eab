@@ -1,0 +1,25 @@
+docs/architecture.md
+  s_60420c7220c17d::t_c1790047ca46cf 184-190
+lib/board/src/board_pins.h
+  s_60420c7220c17d::t_56c69962f3a307 45-47
+lib/display/src/display.cpp
+  s_60420c7220c17d::t_d90bff0363e056 14-20
+lib/display/src/display.h
+  s_60420c7220c17d::t_55398e54ba4eb0 12-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "4b910efc5bd15af32dc436e28b113af772858eab",
+  "prompts": {},
+  "sessions": {
+    "s_60420c7220c17d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a0dd026-8721-4fc7-9ed3-d7803f034f9d",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Ivaniv <12016786+ivaniv993@users.noreply.github.com>"
+    }
+  }
+}
