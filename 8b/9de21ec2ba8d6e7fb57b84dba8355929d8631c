@@ -1,0 +1,31 @@
+README.md
+  s_60420c7220c17d::t_d5d0cf46088373 73
+docs/architecture.md
+  s_60420c7220c17d::t_d6d003853d6500 17,34,151,164
+docs/flashing.md
+  s_60420c7220c17d::t_96153093140639 25-31
+docs/ota.md
+  s_60420c7220c17d::t_824e90011389e3 3-4
+web/css/style.css
+  s_60420c7220c17d::t_3feacca11f980f 51-52
+web/index.html
+  s_60420c7220c17d::t_5d7941f9c8015e 35,47,60-68
+web/js/index-page.js
+  s_60420c7220c17d::t_ba083f929c5bed 14-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "8b9de21ec2ba8d6e7fb57b84dba8355929d8631c",
+  "prompts": {},
+  "sessions": {
+    "s_60420c7220c17d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a0dd026-8721-4fc7-9ed3-d7803f034f9d",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Ivaniv <12016786+ivaniv993@users.noreply.github.com>"
+    }
+  }
+}
