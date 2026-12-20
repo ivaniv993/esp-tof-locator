@@ -87,11 +87,16 @@ bool cmdBeacon(const cli::Args& args, cli::Context& ctx) {
     if (!setDoubleKey(store, n, "x", x, ctx) || !setDoubleKey(store, n, "y", y, ctx)) return false;
     if (args.argc() == 5 && !setDoubleKey(store, n, "z", z, ctx)) return false;
   } else if (strcmp(action, "geo") == 0) {
+    // The optional third value is the antenna height z in the tag's local
+    // frame (the same as `height`), not a GNSS altitude: olat/olon carry no
+    // altitude, so an ellipsoidal or sea-level height here would put the
+    // beacon some hundred metres up and break the slant correction.
     geo::Geodetic g;
+    double z = 0.0;
     if ((args.argc() != 4 && args.argc() != 5) || !cli::parseDouble(args.arg(2), &g.lat) ||
-        !cli::parseDouble(args.arg(3), &g.lon) || (args.argc() == 5 && !cli::parseDouble(args.arg(4), &g.alt)) ||
+        !cli::parseDouble(args.arg(3), &g.lon) || (args.argc() == 5 && !cli::parseDouble(args.arg(4), &z)) ||
         g.lat < -90.0 || g.lat > 90.0 || g.lon < -180.0 || g.lon > 180.0) {
-      ctx.reply.field("err", "usage: beacon <n> geo <lat> <lon> [alt]");
+      ctx.reply.field("err", "usage: beacon <n> geo <lat> <lon> [z]");
       return false;
     }
     const config::Settings& s = store.settings();
@@ -104,7 +109,7 @@ bool cmdBeacon(const cli::Args& args, cli::Context& ctx) {
     origin.lon = s.olon;
     const geo::Enu local = geo::toEnu(origin, g);
     if (!setDoubleKey(store, n, "x", local.e, ctx) || !setDoubleKey(store, n, "y", local.n, ctx)) return false;
-    if (args.argc() == 5 && !setDoubleKey(store, n, "z", local.u, ctx)) return false;
+    if (args.argc() == 5 && !setDoubleKey(store, n, "z", z, ctx)) return false;
   } else {
     ctx.reply.field("err", "usage: beacon [n [on|off|pos|geo ...]]");
     return false;
@@ -159,7 +164,7 @@ void Locator::applySettings() {
 }
 
 void Locator::registerCommands(cli::Shell& shell) {
-  shell.add({"beacon", "beacon [n [on|off|pos x y [z]|geo lat lon [alt]]]", "Beacon table of the tag",
+  shell.add({"beacon", "beacon [n [on|off|pos x y [z]|geo lat lon [z]]]", "Beacon table of the tag",
              cmdBeacon, this});
   shell.add({"calibrate", "calibrate <n> <metres> [samples]", "Set a beacon's offset from a known distance",
              cmdCalibrate, this});

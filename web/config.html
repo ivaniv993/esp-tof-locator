@@ -18,7 +18,7 @@
 
   <main>
     <div id="unsupported" class="notice warn hidden">
-      Цей браузер не підтримує Web Serial. Відкрийте сторінку в Chrome або Edge на комп'ютері.
+      Цей браузер не підтримує Web Serial. Відкрийте сторінку в Chrome або Edge на комп'ютері, або в Chrome на Android (версія 148 і новіша, тег через кабель USB-OTG).
     </div>
 
     <div class="toolbar">
@@ -45,6 +45,54 @@
         <button class="secondary" data-command="reboot" disabled>Перезапустити</button>
       </div>
       <p class="status">Налаштування поки що через консоль: <code>get</code>, <code>set id 1</code>, <code>save</code> (див. <code>help</code>). Форма налаштувань з'явиться в M2.</p>
+    </section>
+
+    <section class="card" id="beacon-geo">
+      <h2>Координати маяків (тег)</h2>
+      <p class="status">Список зберігається в цьому браузері; «Записати в тег» передає його тегу й робить <code>save</code>.
+        Початок локальної системи (<code>olat</code>/<code>olon</code>) сторінка ставить у середину маяків.</p>
+      <div id="bg-no-gps" class="notice warn hidden">Геолокація тут недоступна (потрібен https): координати вводьте вручну.</div>
+      <div class="geo-form">
+        <label>Маяк
+          <select id="bg-number">
+            <option>1</option><option>2</option><option>3</option><option>4</option>
+            <option>5</option><option>6</option><option>7</option><option>8</option>
+          </select>
+        </label>
+        <label>Широта, °<input id="bg-lat" inputmode="decimal" placeholder="50.4501234"></label>
+        <label>Довгота, °<input id="bg-lon" inputmode="decimal" placeholder="30.5234567"></label>
+        <label>Висота антени над землею, м<input id="bg-z" inputmode="decimal" value="1.8"></label>
+      </div>
+      <div class="toolbar">
+        <button id="bg-gps" class="secondary">GPS телефона</button>
+        <label class="inline">усереднювати
+          <select id="bg-duration">
+            <option value="30">30 с</option>
+            <option value="60" selected>60 с</option>
+            <option value="120">2 хв</option>
+            <option value="300">5 хв</option>
+          </select>
+        </label>
+        <button id="bg-gps-stop" class="secondary">Стоп</button>
+        <button id="bg-add">Додати в список</button>
+      </div>
+      <p id="bg-gps-status" class="status"></p>
+      <div class="table-wrap">
+        <table class="geo-table">
+          <thead><tr><th>Маяк</th><th>Широта</th><th>Довгота</th><th>z, м</th><th>x, y у тегу, м</th><th>Джерело</th><th></th></tr></thead>
+          <tbody id="bg-rows"></tbody>
+        </table>
+      </div>
+      <p id="bg-distances" class="status"></p>
+      <div class="geo-form">
+        <label>Висота антени тега над землею, м<input id="bg-tag-height" inputmode="decimal"></label>
+        <label class="inline"><input type="checkbox" id="bg-off-others"> вимкнути в тегу маяки, яких немає в списку</label>
+      </div>
+      <div class="toolbar">
+        <button id="bg-write" disabled>Записати в тег</button>
+        <button id="bg-read" class="secondary" disabled>Прочитати з тега</button>
+      </div>
+      <p id="bg-status" class="status"></p>
     </section>
 
     <h2>Консоль</h2>

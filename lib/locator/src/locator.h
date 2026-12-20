@@ -19,7 +19,8 @@
 //   beacon <n>                      one beacon
 //   beacon <n> on|off               poll it or not
 //   beacon <n> pos <x> <y> [z]      position in local metres
-//   beacon <n> geo <lat> <lon> [alt]  position from GNSS (needs olat/olon)
+//   beacon <n> geo <lat> <lon> [z]  position from GNSS (needs olat/olon);
+//                                   z = antenna height, as in `pos`
 //   calibrate <n> <metres> [samples]  measure at a known distance and set
 //                                     the beacon's offset (`save` to keep)
 //

@@ -1,5 +1,6 @@
 // Config page: connection handling, device panel and console log.
 
+import { initBeaconGeo } from "./beacon-geo.js";
 import { SerialConsole } from "./serial-console.js";
 
 const MAX_LOG_ROWS = 2000;
@@ -181,6 +182,7 @@ for (const button of ui.quick) {
 }
 
 setConnected(false);
+initBeaconGeo({ serial, sendCommand });
 if (!SerialConsole.supported()) {
   $("unsupported").classList.remove("hidden");
   ui.connect.disabled = true;

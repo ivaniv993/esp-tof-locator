@@ -107,3 +107,24 @@ code { font-family: var(--mono); font-size: 0.92em; }
   background: var(--surface);
   color: var(--text);
 }
+
+/* Beacon coordinates panel */
+.geo-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px 12px; margin: 12px 0; }
+.geo-form label, label.inline { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+label.inline { flex-direction: row; align-items: center; gap: 6px; }
+.geo-form input, .geo-form select, label.inline select {
+  font: inherit;
+  font-family: var(--mono);
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+.geo-form input[type="checkbox"] { width: auto; }
+.table-wrap { overflow-x: auto; }
+.geo-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.geo-table th { text-align: left; color: var(--muted); font-weight: 500; border-bottom: 1px solid var(--border); padding: 4px 8px; }
+.geo-table td { font-family: var(--mono); border-bottom: 1px solid var(--border); padding: 4px 8px; white-space: nowrap; }
+button.small { padding: 2px 8px; font-size: 13px; }
+.status.err { color: var(--danger); }

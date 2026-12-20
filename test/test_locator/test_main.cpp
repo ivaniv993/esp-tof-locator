@@ -150,6 +150,11 @@ void test_beacon_commands() {
   TEST_ASSERT_TRUE(contains(rig.out.last(), "\"ok\":true"));
   TEST_ASSERT_DOUBLE_WITHIN(0.05, 10.01, rig.store.settings().beacon[1].y);
   TEST_ASSERT_DOUBLE_WITHIN(0.01, 0.0, rig.store.settings().beacon[1].x);
+  // The third value is the antenna height, never a GNSS altitude.
+  rig.run("beacon 3 geo 50.45 30.52014 1.8");  // ~10 m east of the origin
+  TEST_ASSERT_TRUE(contains(rig.out.last(), "\"ok\":true"));
+  TEST_ASSERT_DOUBLE_WITHIN(0.05, 9.95, rig.store.settings().beacon[2].x);
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 1.8, rig.store.settings().beacon[2].z);
 
   rig.run("beacon 6 on");
   TEST_ASSERT_EQUAL(1, rig.store.settings().beacon[5].on);
