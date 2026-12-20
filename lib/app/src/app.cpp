@@ -22,7 +22,19 @@ namespace {
 
 Role currentRole = Role::Beacon;
 cli::Shell commandShell;
-telemetry::StreamOutput serialOutput(Serial);
+telemetry::StreamOutput serialPort(Serial);
+
+// Everything the device reports goes to the serial port and, when a test
+// session is being logged (tag, lib/sessionlog), to the log as well.
+class TeeOutput : public telemetry::Output {
+ public:
+  void line(const char* text) override {
+    serialPort.line(text);
+    if (sink != nullptr) sink->line(text);
+  }
+  telemetry::Output* sink = nullptr;
+};
+TeeOutput serialOutput;
 config::NvsStorage nvs;
 config::Store* store = nullptr;
 radio::Sx1280Radio sx1280;
@@ -332,6 +344,7 @@ void runUpdateMode(const char* reason) {
 Role role() { return currentRole; }
 cli::Shell& shell() { return commandShell; }
 telemetry::Output& out() { return serialOutput; }
+void setLogSink(telemetry::Output* sink) { serialOutput.sink = sink; }
 config::Store& settings() { return *store; }
 radio::Sx1280Radio& radio() { return sx1280; }
 uint32_t configGeneration() { return generation; }

@@ -7,6 +7,9 @@
 //
 // The OLED shows the computed position: latitude/longitude when the origin
 // of the local frame is set (olat/olon), local X/Y metres otherwise.
+//
+// `log start` writes everything the tag reports, and the `ref` points the
+// phone sends, to a new file on the microSD card (lib/sessionlog).
 
 #include <Arduino.h>
 #include <string.h>
@@ -15,11 +18,17 @@
 #include "display.h"
 #include "geo.h"
 #include "locator.h"
+#include "sd_file_system.h"
+#include "session_log.h"
 
 namespace {
 
 // Created in setup(): the settings store exists only after app::begin().
 locator::Locator* tagLocator = nullptr;
+sessionlog::SdFileSystem sdCard;
+uint32_t clockMs() { return millis(); }
+sessionlog::SessionLog sessionLog(sdCard, clockMs);
+bool drawnLogging = false;
 uint32_t seenGeneration = 0;
 uint32_t drawnCycles = UINT32_MAX;
 bool drawnCalibrating = false;
@@ -37,11 +46,13 @@ const char* fixErrorText(const char* err) {
 void draw(bool force) {
   const ranging::Poller& poller = tagLocator->poller();
   const uint32_t now = millis();
-  const bool changed = poller.cycles() != drawnCycles || poller.calibrating() != drawnCalibrating;
+  const bool changed = poller.cycles() != drawnCycles || poller.calibrating() != drawnCalibrating ||
+                       sessionLog.active() != drawnLogging;
   if (!force && (!changed || now - lastDrawMs < 250)) return;
   lastDrawMs = now;
   drawnCycles = poller.cycles();
   drawnCalibrating = poller.calibrating();
+  drawnLogging = sessionLog.active();
 
   const config::Settings& s = app::settings().settings();
   const solver::Fix& fix = tagLocator->fix();
@@ -82,8 +93,11 @@ void draw(bool force) {
     pos += static_cast<size_t>(snprintf(line2 + pos, sizeof(line2) - pos, " %ld", poller.ranges()[i].id));
   }
   if (pos < sizeof(line2)) {
-    snprintf(line2 + pos, sizeof(line2) - pos, " / %u", static_cast<unsigned>(poller.config().count));
+    pos += static_cast<size_t>(
+        snprintf(line2 + pos, sizeof(line2) - pos, " / %u", static_cast<unsigned>(poller.config().count)));
   }
+  // A test session is being written to the microSD card.
+  if (sessionLog.active() && pos < sizeof(line2)) snprintf(line2 + pos, sizeof(line2) - pos, "  SD");
 
   if (fix.ok && tagLocator->hasFix() && !poller.calibrating()) {
     snprintf(line3, sizeof(line3), "hdop %.1f rms %.2f", fix.hdop, fix.rms);
@@ -102,6 +116,8 @@ void setup() {
   static locator::Locator instance(app::radio(), app::settings());
   tagLocator = &instance;
   tagLocator->registerCommands(app::shell());
+  sessionLog.registerCommands(app::shell());
+  app::setLogSink(&sessionLog);
   tagLocator->applySettings();
   seenGeneration = app::configGeneration();
   draw(true);
@@ -115,6 +131,7 @@ void loop() {
     draw(true);
   }
   tagLocator->poll(millis(), app::out());
+  sessionLog.poll(millis());
   draw(false);
   delay(1);
 }

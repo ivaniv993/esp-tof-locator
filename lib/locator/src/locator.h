@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 #include "cli.h"
@@ -12,7 +13,7 @@
 // after every cycle and runs calibration jobs.
 //
 // Events: `range` (per beacon, from the Poller), `position` (per cycle),
-// `calibration`.
+// `calibration`, `ref`.
 //
 // Commands:
 //   beacon                          table of all beacons
@@ -23,12 +24,16 @@
 //                                   z = antenna height, as in `pos`
 //   calibrate <n> <metres> [samples]  measure at a known distance and set
 //                                     the beacon's offset (`save` to keep)
+//   ref <lat> <lon> [acc_m] [label]   reference point: where the tag really
+//                                     is (phone GNSS); `ref` event with x/y
+//                                     and the distance to the last fix
 //
 // Hardware-independent.
 
 namespace locator {
 
 constexpr uint8_t kCalibrationSamples = 20;
+constexpr size_t kMaxRefLabel = 15;
 
 class Locator {
  public:

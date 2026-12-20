@@ -95,6 +95,41 @@
       <p id="bg-status" class="status"></p>
     </section>
 
+    <section class="card" id="test-session">
+      <h2>Сесія тесту (тег)</h2>
+      <p class="status">Під час сесії тег пише все, що вимірює, у файл на microSD (<code>/tof/sNNNN.jsonl</code>),
+        а телефон надсилає опорні координати (<code>ref</code>): точку, де стоїть тег, або свою позицію під час руху.
+        Копія сесії зберігається й на телефоні і завантажується як CSV.</p>
+      <div class="toolbar">
+        <button id="ts-start" disabled>Почати сесію</button>
+        <button id="ts-stop" class="secondary" disabled>Завершити</button>
+        <button id="ts-csv" class="secondary" disabled>Завантажити CSV</button>
+      </div>
+      <p id="ts-state" class="status"></p>
+      <div class="geo-form">
+        <label>Мітка точки<input id="ts-label" value="P1" autocomplete="off"></label>
+        <label>Усереднення
+          <select id="ts-duration">
+            <option value="15">15 с</option>
+            <option value="30" selected>30 с</option>
+            <option value="60">60 с</option>
+          </select>
+        </label>
+      </div>
+      <div class="toolbar">
+        <button id="ts-point" disabled>Зафіксувати точку</button>
+        <label class="inline"><input type="checkbox" id="ts-walk" disabled> надсилати позицію телефона під час руху</label>
+      </div>
+      <p id="ts-gps-status" class="status"></p>
+      <dl class="device">
+        <dt>Тег</dt><dd id="ts-fix">—</dd>
+        <dt>Телефон</dt><dd id="ts-phone">—</dd>
+        <dt>Остання похибка</dt><dd id="ts-err">—</dd>
+      </dl>
+      <p id="ts-stats" class="status"></p>
+      <p id="ts-saved" class="status"></p>
+    </section>
+
     <h2>Консоль</h2>
     <div id="log" class="log" aria-live="polite"></div>
     <form id="command-form" class="command">

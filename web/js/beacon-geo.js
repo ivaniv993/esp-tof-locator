@@ -7,11 +7,11 @@
 // prepared before the tag is plugged in.
 
 import { fromEnu, toEnu } from "./geo.js";
+import { averageGnss, gnssAvailable, MAX_ACCURACY_M } from "./gnss.js";
+import { createRunner } from "./tag-link.js";
 
 const STORAGE_KEY = "tof-beacon-geo-v1";
 const MAX_BEACONS = 8;
-const REPLY_TIMEOUT_MS = 3000;
-const MAX_ACCURACY_M = 15; // GNSS samples worse than this are ignored
 
 const $ = (id) => document.getElementById(id);
 
@@ -182,110 +182,63 @@ export function initBeaconGeo({ serial, sendCommand }) {
 
   // ------------------------------------------------- phone GNSS average ----
 
-  let watchId = null;
-  let gpsTimer = null;
+  let averaging = null;
 
   function stopGps(message) {
-    if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-    watchId = null;
-    clearInterval(gpsTimer);
-    gpsTimer = null;
+    averaging = null;
     ui.gps.disabled = false;
     ui.gpsStop.disabled = true;
     if (message) ui.gpsStatus.textContent = message;
   }
 
-  ui.gps.addEventListener("click", () => {
-    if (!("geolocation" in navigator) || !window.isSecureContext) {
+  ui.gps.addEventListener("click", async () => {
+    if (!gnssAvailable()) {
       ui.gpsStatus.textContent = "Геолокація недоступна: потрібна сторінка через https.";
       return;
     }
-    const seconds = Number(ui.duration.value);
-    const samples = [];
-    let rejected = 0;
-    const started = Date.now();
     ui.gps.disabled = true;
     ui.gpsStop.disabled = false;
     ui.gpsStatus.textContent = "Чекаю на GPS… Тримайте телефон над місцем антени маяка.";
-
-    const finish = () => {
-      if (samples.length === 0) {
-        stopGps(`Жодного відліку точніше ±${MAX_ACCURACY_M} м (відкинуто ${rejected}). Вийдіть на відкрите місце.`);
-        return;
-      }
-      // Mean weighted by 1/accuracy², in metres around the first sample.
-      const ref = samples[0];
-      let sw = 0;
-      let se = 0;
-      let sn = 0;
-      const local = samples.map((s) => ({ ...toEnu(ref, s.lat, s.lon), w: 1 / (s.acc * s.acc), acc: s.acc }));
-      for (const p of local) {
-        sw += p.w;
-        se += p.w * p.e;
-        sn += p.w * p.n;
-      }
-      const me = se / sw;
-      const mn = sn / sw;
-      const spread = Math.sqrt(local.reduce((s, p) => s + (p.e - me) ** 2 + (p.n - mn) ** 2, 0) / local.length);
-      const accs = samples.map((s) => s.acc).sort((a, b) => a - b);
-      const medianAcc = accs[Math.floor(accs.length / 2)];
-      const g = fromEnu(ref, me, mn);
-      ui.lat.value = g.lat.toFixed(7);
-      ui.lon.value = g.lon.toFixed(7);
-      ui.lat.dataset.source = `GPS ${samples.length} відл., ±${medianAcc.toFixed(1)} м`;
-      stopGps(
-        `Готово: ${samples.length} відліків (відкинуто ${rejected}), телефон оцінює точність ±${medianAcc.toFixed(1)} м, ` +
-          `розкид ${spread.toFixed(1)} м. Перевірте номер маяка й натисніть «Додати в список».`,
-      );
-    };
-
-    watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        const { latitude, longitude, accuracy } = pos.coords;
-        if (accuracy > MAX_ACCURACY_M) {
-          rejected += 1;
-        } else {
-          samples.push({ lat: latitude, lon: longitude, acc: Math.max(accuracy, 0.5) });
-        }
+    const job = averageGnss({
+      seconds: Number(ui.duration.value),
+      onProgress: ({ count, rejected, last, left }) => {
+        ui.gpsStatus.textContent =
+          `Усереднення: ${count} відліків, відкинуто ${rejected}` +
+          (last ? `, зараз ±${last.acc.toFixed(1)} м` : "") +
+          `, лишилось ${left} с`;
       },
-      (err) => stopGps(`Помилка геолокації: ${err.message}. Дозвольте сайту доступ до місця розташування.`),
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 },
+    });
+    averaging = job;
+    let r;
+    try {
+      r = await job.promise;
+    } catch (err) {
+      stopGps(`Помилка геолокації: ${err.message}. Дозвольте сайту доступ до місця розташування.`);
+      return;
+    }
+    if (averaging !== job) return; // cancelled with «Стоп»
+    if (!r) {
+      stopGps(`Жодного відліку точніше ±${MAX_ACCURACY_M} м. Вийдіть на відкрите місце.`);
+      return;
+    }
+    ui.lat.value = r.lat.toFixed(7);
+    ui.lon.value = r.lon.toFixed(7);
+    ui.lat.dataset.source = `GPS ${r.count} відл., ±${r.acc.toFixed(1)} м`;
+    stopGps(
+      `Готово: ${r.count} відліків (відкинуто ${r.rejected}), телефон оцінює точність ±${r.acc.toFixed(1)} м, ` +
+        `розкид ${r.spread.toFixed(1)} м. Перевірте номер маяка й натисніть «Додати в список».`,
     );
-    gpsTimer = setInterval(() => {
-      const left = Math.max(0, seconds - Math.floor((Date.now() - started) / 1000));
-      const last = samples[samples.length - 1];
-      ui.gpsStatus.textContent =
-        `Усереднення: ${samples.length} відліків, відкинуто ${rejected}` +
-        (last ? `, зараз ±${last.acc.toFixed(1)} м` : "") +
-        `, лишилось ${left} с`;
-      if (left === 0) finish();
-    }, 1000);
   });
 
-  ui.gpsStop.addEventListener("click", () => stopGps("Зупинено, координати не змінено."));
+  ui.gpsStop.addEventListener("click", () => {
+    const job = averaging;
+    stopGps("Зупинено, координати не змінено.");
+    job?.cancel();
+  });
 
   // ------------------------------------------------- talking to the tag ----
 
-  // Sends one command and waits for its reply line.
-  function run(command) {
-    const name = command.split(/\s+/)[0];
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
-        serial.removeEventListener("line", onLine);
-        reject(new Error(`немає відповіді на «${command}»`));
-      }, REPLY_TIMEOUT_MS);
-      const onLine = (event) => {
-        const { json } = event.detail;
-        if (!json || json.type !== "reply" || json.cmd !== name) return;
-        clearTimeout(timer);
-        serial.removeEventListener("line", onLine);
-        if (json.ok === false) reject(new Error(`«${command}»: ${json.err ?? "помилка"}`));
-        else resolve(json);
-      };
-      serial.addEventListener("line", onLine);
-      sendCommand(command);
-    });
-  }
+  const run = createRunner(serial, sendCommand);
 
   // `beacon` prints one {"type":"beacon"} line per beacon before its reply.
   async function readTable() {
@@ -393,7 +346,7 @@ export function initBeaconGeo({ serial, sendCommand }) {
     render();
   });
 
-  if (!("geolocation" in navigator) || !window.isSecureContext) ui.noGps.classList.remove("hidden");
+  if (!gnssAvailable()) ui.noGps.classList.remove("hidden");
   ui.gpsStop.disabled = true;
   render();
 }

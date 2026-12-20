@@ -1,9 +1,12 @@
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <unity.h>
 
 #include "../helpers/fakes.h"
 #include "cli.h"
+#include "geo.h"
 #include "locator.h"
 #include "settings.h"
 #include "store.h"
@@ -103,6 +106,23 @@ void test_latlon_output_with_origin() {
   const std::string pos = rig.out.ofType("position").back();
   TEST_ASSERT_TRUE(contains(pos, "\"lat\":50.4501"));  // 14 m north of 50.45
   TEST_ASSERT_TRUE(contains(pos, "\"lon\":30.5200"));  // 6 m east of 30.52
+
+  // A reference point 3 m east of the true tag position: err ~ 3 m.
+  geo::Origin origin;
+  origin.lat = 50.45;
+  origin.lon = 30.52;
+  geo::Enu e;
+  e.e = rig.tx + 3.0;
+  e.n = rig.ty;
+  const geo::Geodetic g = geo::fromEnu(origin, e);
+  char cmd[96];
+  snprintf(cmd, sizeof(cmd), "ref %.8f %.8f", g.lat, g.lon);
+  rig.run(cmd);
+  const std::string ref = rig.out.ofType("ref").back();
+  TEST_ASSERT_TRUE(contains(ref, "\"fix_x\":"));
+  const size_t at = ref.find("\"err\":");
+  TEST_ASSERT_TRUE(at != std::string::npos);
+  TEST_ASSERT_DOUBLE_WITHIN(0.1, 3.0, atof(ref.c_str() + at + 6));
 }
 
 void test_calibration_sets_offset_and_improves_fix() {
@@ -155,6 +175,16 @@ void test_beacon_commands() {
   TEST_ASSERT_TRUE(contains(rig.out.last(), "\"ok\":true"));
   TEST_ASSERT_DOUBLE_WITHIN(0.05, 9.95, rig.store.settings().beacon[2].x);
   TEST_ASSERT_DOUBLE_WITHIN(0.001, 1.8, rig.store.settings().beacon[2].z);
+
+  // Reference point from the phone: local x/y, distance to the last fix.
+  rig.run("ref 50.45 30.52 3.5 P1");
+  TEST_ASSERT_TRUE(contains(rig.out.lines[rig.out.lines.size() - 2], "\"type\":\"ref\""));
+  TEST_ASSERT_TRUE(contains(rig.out.lines[rig.out.lines.size() - 2], "\"acc\":3.5,\"label\":\"P1\",\"x\":0.000,\"y\":0.000"));
+  TEST_ASSERT_TRUE(contains(rig.out.last(), "\"ok\":true"));
+  rig.run("ref 50.45");
+  TEST_ASSERT_TRUE(contains(rig.out.last(), "\"ok\":false"));
+  rig.run("ref 50.45 30.52 2 a_very_long_label_x");
+  TEST_ASSERT_TRUE(contains(rig.out.last(), "\"err\":\"label too long\""));
 
   rig.run("beacon 6 on");
   TEST_ASSERT_EQUAL(1, rig.store.settings().beacon[5].on);

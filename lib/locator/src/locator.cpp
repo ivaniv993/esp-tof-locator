@@ -1,5 +1,6 @@
 #include "locator.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -143,6 +144,50 @@ bool cmdCalibrate(const cli::Args& args, cli::Context& ctx) {
   return true;
 }
 
+// ref <lat> <lon> [acc] [label]: a reference point (where the tag really
+// is, e.g. from the phone's GNSS) for the test log. Emits a `ref` event with
+// the point in local metres and its distance to the last fix.
+bool cmdRef(const cli::Args& args, cli::Context& ctx) {
+  Locator& loc = *self(ctx);
+  geo::Geodetic g;
+  double acc = -1.0;
+  const char* label = nullptr;
+  if (args.argc() < 2 || args.argc() > 4 || !cli::parseDouble(args.arg(0), &g.lat) ||
+      !cli::parseDouble(args.arg(1), &g.lon) || g.lat < -90.0 || g.lat > 90.0 || g.lon < -180.0 ||
+      g.lon > 180.0 || (args.argc() >= 3 && (!cli::parseDouble(args.arg(2), &acc) || acc < 0.0))) {
+    ctx.reply.field("err", "usage: ref <lat> <lon> [acc_m] [label]");
+    return false;
+  }
+  if (args.argc() == 4) {
+    label = args.arg(3);
+    if (strlen(label) > kMaxRefLabel) {
+      ctx.reply.field("err", "label too long");
+      return false;
+    }
+  }
+  const config::Settings& s = loc.store().settings();
+  telemetry::JsonLineBuf<256> j;
+  j.field("type", "ref").field("lat", g.lat, 8).field("lon", g.lon, 8);
+  if (acc >= 0.0) j.field("acc", acc, 1);
+  if (label != nullptr) j.field("label", label);
+  if (config::originSet(s)) {
+    geo::Origin origin;
+    origin.lat = s.olat;
+    origin.lon = s.olon;
+    const geo::Enu local = geo::toEnu(origin, g);
+    j.field("x", local.e, 3).field("y", local.n, 3);
+    const solver::Fix& f = loc.fix();
+    if (loc.hasFix() && f.ok) {
+      const double dx = f.x - local.e, dy = f.y - local.n;
+      const double err = sqrt(dx * dx + dy * dy);
+      j.field("fix_x", f.x, 3).field("fix_y", f.y, 3).field("err", err, 3);
+      ctx.reply.field("err_m", err, 3);
+    }
+  }
+  ctx.out.line(j.finish());
+  return true;
+}
+
 }  // namespace
 
 void Locator::applySettings() {
@@ -166,6 +211,8 @@ void Locator::applySettings() {
 void Locator::registerCommands(cli::Shell& shell) {
   shell.add({"beacon", "beacon [n [on|off|pos x y [z]|geo lat lon [z]]]", "Beacon table of the tag",
              cmdBeacon, this});
+  shell.add({"ref", "ref <lat> <lon> [acc_m] [label]", "Reference point for the test log (where the tag really is)",
+             cmdRef, this});
   shell.add({"calibrate", "calibrate <n> <metres> [samples]", "Set a beacon's offset from a known distance",
              cmdCalibrate, this});
 }

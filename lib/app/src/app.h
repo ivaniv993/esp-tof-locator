@@ -33,6 +33,9 @@ void poll();
 Role role();
 cli::Shell& shell();
 telemetry::Output& out();
+// A second receiver of every line out() and the command shell write (events
+// and replies alike), e.g. the tag's test-session log; nullptr = none.
+void setLogSink(telemetry::Output* sink);
 
 config::Store& settings();
 radio::Sx1280Radio& radio();
