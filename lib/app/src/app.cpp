@@ -25,16 +25,33 @@ cli::Shell commandShell;
 telemetry::StreamOutput serialPort(Serial);
 
 // Everything the device reports goes to the serial port and, when a test
-// session is being logged (tag, lib/sessionlog), to the log as well.
+// session is being logged (tag, lib/sessionlog), to the log as well; on the
+// tag also to the event list of the field Wi-Fi page (lib/fieldweb).
 class TeeOutput : public telemetry::Output {
  public:
   void line(const char* text) override {
     serialPort.line(text);
     if (sink != nullptr) sink->line(text);
+    if (events != nullptr) events->line(text);
   }
   telemetry::Output* sink = nullptr;
+  telemetry::Output* events = nullptr;
 };
 TeeOutput serialOutput;
+
+// Output of a command that came from the field Wi-Fi page.
+class CaptureTee : public telemetry::Output {
+ public:
+  explicit CaptureTee(telemetry::Output& capture) : capture_(capture) {}
+  void line(const char* text) override {
+    serialPort.line(text);
+    if (serialOutput.sink != nullptr) serialOutput.sink->line(text);
+    capture_.line(text);
+  }
+
+ private:
+  telemetry::Output& capture_;
+};
 config::NvsStorage nvs;
 config::Store* store = nullptr;
 radio::Sx1280Radio sx1280;
@@ -43,6 +60,7 @@ bool nvsOk = false;
 BootTimes boot;
 bool updateRequested = false;  // `ota` command: enter the update mode from poll()
 bool inUpdateMode = false;
+void (*beforeUpdateMode)() = nullptr;
 
 radio::Params radioParams(const config::Settings& s) {
   radio::Params p;
@@ -222,6 +240,7 @@ void poll() {
 }
 
 void runUpdateMode(const char* reason) {
+  if (beforeUpdateMode != nullptr) beforeUpdateMode();
   inUpdateMode = true;
   updateRequested = false;
   sx1280.abort();  // stop ranging: Wi-Fi uses the same 2.4 GHz band
@@ -345,6 +364,22 @@ Role role() { return currentRole; }
 cli::Shell& shell() { return commandShell; }
 telemetry::Output& out() { return serialOutput; }
 void setLogSink(telemetry::Output* sink) { serialOutput.sink = sink; }
+void setEventSink(telemetry::Output* sink) { serialOutput.events = sink; }
+void setBeforeUpdateMode(void (*fn)()) { beforeUpdateMode = fn; }
+
+void execute(const char* line, telemetry::Output& capture) {
+  CaptureTee out(capture);
+  const size_t n = strlen(line);
+  if (n > cli::Shell::kMaxLine) {
+    telemetry::JsonLineBuf<96> j;
+    j.field("type", "reply").field("cmd", "?").field("ok", false).field("err", "line too long");
+    out.line(j.finish());
+    return;
+  }
+  char copy[cli::Shell::kMaxLine + 1];
+  memcpy(copy, line, n + 1);
+  commandShell.execute(copy, out);
+}
 config::Store& settings() { return *store; }
 radio::Sx1280Radio& radio() { return sx1280; }
 uint32_t configGeneration() { return generation; }

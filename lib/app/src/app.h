@@ -36,6 +36,15 @@ telemetry::Output& out();
 // A second receiver of every line out() and the command shell write (events
 // and replies alike), e.g. the tag's test-session log; nullptr = none.
 void setLogSink(telemetry::Output* sink);
+// A third receiver of the same lines, e.g. the event list the tag's field
+// Wi-Fi page polls; nullptr = none.
+void setEventSink(telemetry::Output* sink);
+
+// Runs one console line as if it came over the serial port. What the command
+// prints goes to `capture` and to the serial port and the log sink, but not to
+// the event sink (the caller has the reply already). A line longer than
+// cli::Shell::kMaxLine is refused with an error reply.
+void execute(const char* line, telemetry::Output& capture);
 
 config::Store& settings();
 radio::Sx1280Radio& radio();
@@ -49,6 +58,8 @@ uint32_t configGeneration();
 // ota::kIdleTimeoutMs without one. Entered by BOOT within ota::kBootWindowMs
 // after the start or by the `ota` command. Never returns.
 [[noreturn]] void runUpdateMode(const char* reason);
+// Called first thing in runUpdateMode(), e.g. to stop the tag's field Wi-Fi.
+void setBeforeUpdateMode(void (*fn)());
 
 // Short radio status for the OLED, e.g. "2450 SF8 BW1625" / "radio ERR -2".
 void radioSummary(char* buffer, size_t size);

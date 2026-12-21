@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ESP ToF Locator: тег у полі</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header>
+    <h1>Тег у полі</h1>
+    <p>Сторінка з самого тега через його Wi-Fi: координати маяків і тестова сесія з телефона, зокрема з iPhone.</p>
+  </header>
+
+  <main>
+    <div id="not-tag" class="notice warn hidden">
+      Ця сторінка працює, лише коли відкрита з тега: увімкніть на тегу Wi-Fi (кнопка BOOT 2 секунди або команда
+      <code>wifi on</code>), під'єднайте телефон до мережі <code>TOF-TAG-…</code> і відкрийте
+      <code>http://192.168.4.1</code>.
+    </div>
+
+    <div class="toolbar">
+      <span id="link" class="status">з'єднання…</span>
+    </div>
+
+    <section class="card">
+      <h2>Тег зараз</h2>
+      <dl class="device">
+        <dt>Позиція</dt><dd id="now-fix">—</dd>
+        <dt>Маяки</dt><dd id="now-ranges">—</dd>
+        <dt>Запис на SD</dt><dd id="now-log">—</dd>
+      </dl>
+    </section>
+
+    <section class="card">
+      <h2>Координати маяків</h2>
+      <p>
+        Координати з телефона: у «Картах» торкніться синьої крапки або поставте мітку, прокрутіть до «Координати»
+        й скопіюйте, потім вставте сюди. Підходять і градуси з хвилинами й секундами з «Компаса», але він округлює
+        до цілої секунди, а це близько 30 м.
+      </p>
+      <div class="geo-form">
+        <label>Маяк
+          <select id="fb-number">
+            <option>1</option><option>2</option><option>3</option><option>4</option>
+            <option>5</option><option>6</option><option>7</option><option>8</option>
+          </select>
+        </label>
+        <label>Координати<input id="fb-coords" placeholder="50.4501234, 30.5234567" autocomplete="off"
+          autocapitalize="off" spellcheck="false"></label>
+        <label>Висота антени, м<input id="fb-z" value="1.8" inputmode="decimal"></label>
+        <button id="fb-add">Додати в список</button>
+      </div>
+      <p id="fb-parsed" class="status"></p>
+      <div class="table-wrap">
+        <table class="geo-table">
+          <thead><tr><th>№</th><th>Широта</th><th>Довгота</th><th>z, м</th><th></th></tr></thead>
+          <tbody id="fb-rows"></tbody>
+        </table>
+      </div>
+      <div class="geo-form">
+        <label>Висота антени тега, м<input id="fb-tag-height" inputmode="decimal"></label>
+        <label class="inline"><input type="checkbox" id="fb-off-others"> вимкнути маяки, яких немає в списку</label>
+      </div>
+      <div class="toolbar">
+        <button id="fb-write" disabled>Записати в тег</button>
+        <button id="fb-read" class="secondary" disabled>Прочитати з тега</button>
+      </div>
+      <p id="fb-status" class="status"></p>
+    </section>
+
+    <section class="card">
+      <h2>Тестова сесія</h2>
+      <p>
+        Тег пише на microSD все, що вимірює, разом з контрольними точками: де тег стоїть насправді. Для точки
+        поставте тег на місце, візьміть координати цього місця з «Карт» і натисніть «Записати точку». Тег одразу
+        відповідає, наскільки його позиція відрізняється.
+      </p>
+      <div class="toolbar">
+        <button id="fs-start" disabled>Почати запис</button>
+        <button id="fs-stop" class="secondary" disabled>Зупинити</button>
+        <button id="fs-csv" class="secondary" disabled>Завантажити CSV</button>
+      </div>
+      <div class="geo-form">
+        <label>Мітка<input id="fs-label" value="P1" autocomplete="off" autocapitalize="off"></label>
+        <label>Координати точки<input id="fs-coords" placeholder="50.4501234, 30.5234567" autocomplete="off"
+          autocapitalize="off" spellcheck="false"></label>
+        <label>Точність, м<input id="fs-acc" value="5" inputmode="decimal"></label>
+        <button id="fs-point" disabled>Записати точку</button>
+      </div>
+      <p id="fs-status" class="status"></p>
+      <div class="table-wrap">
+        <table class="geo-table">
+          <thead><tr><th>Мітка</th><th>Час</th><th>Похибка, м</th></tr></thead>
+          <tbody id="fs-rows"></tbody>
+        </table>
+      </div>
+      <p id="fs-stats" class="status"></p>
+      <div class="toolbar">
+        <button id="fs-clear" class="secondary small">Очистити список на телефоні</button>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/field-page.js"></script>
+</body>
+</html>

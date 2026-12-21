@@ -5,3 +5,4 @@ site/
 .idea/
 __pycache__/
 *.pyc
+lib/fieldweb/src/field_assets.h
