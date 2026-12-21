@@ -1,0 +1,19 @@
+docs/survey.md
+  s_60420c7220c17d::t_c70a882dc52a90 1-143
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "d3f286f05254d1ddbe1ad96cf96a6ccfa106f62f",
+  "prompts": {},
+  "sessions": {
+    "s_60420c7220c17d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a0dd026-8721-4fc7-9ed3-d7803f034f9d",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Ivaniv <12016786+ivaniv993@users.noreply.github.com>"
+    }
+  }
+}
